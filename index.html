@@ -537,6 +537,66 @@
             flex-shrink: 0;
         }
 
+        /* زر ولوحة الإرشادات القابلة للفتح */
+        .guide-toggle-btn {
+            background: rgba(100, 223, 223, 0.14);
+            border: 1px solid rgba(100, 223, 223, 0.4);
+            color: var(--neon-mint);
+            padding: 8px 18px;
+            border-radius: 99px;
+            font-size: 0.88rem;
+            font-weight: 800;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 14px;
+            transition: all 0.2s ease;
+        }
+
+        .guide-toggle-btn:hover {
+            background: rgba(100, 223, 223, 0.24);
+            transform: translateY(-2px);
+        }
+
+        .guide-step-box {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 16px;
+            padding: 12px 14px;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+        }
+
+        .guide-step-icon {
+            font-size: 1.5rem;
+            background: rgba(255, 255, 255, 0.08);
+            width: 42px;
+            height: 42px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .btn-pulse {
+            background: linear-gradient(135deg, #4ea8de, #64dfdf);
+            color: #0b111e;
+            border: none;
+            font-weight: 900;
+            box-shadow: 0 4px 16px rgba(100, 223, 223, 0.45);
+        }
+
+        .btn-pulse:disabled {
+            background: rgba(255, 255, 255, 0.1);
+            color: var(--text-muted);
+            box-shadow: none;
+            cursor: not-allowed;
+        }
+
         /* النوافذ المنبثقة (التسجيل اليومي، VIP، العروض الخاصة، الموسيقى) */
         .modal-backdrop {
             position: fixed;
@@ -928,6 +988,7 @@
         <!-- أزرار التحكم السفلية خارج منطقة الرسم -->
         <div class="hud-bottom">
             <button class="btn" id="btn-rotate-left">↺ <span data-i18n="rotateLeft">تدوير يسار</span></button>
+            <button class="btn btn-pulse" id="btn-repel-pulse">💥 <span data-i18n="repelPulseBtn">نبضة الصد</span></button>
             <button class="btn" id="btn-music-hud">🎵 <span id="hud-track-name">نبض الكون</span></button>
             <button class="btn" id="btn-mute">🔊 <span data-i18n="soundOn">الصوت</span></button>
             <button class="btn" id="btn-home-hud">🏠</button>
@@ -994,26 +1055,60 @@
                 </div>
             </div>
 
-            <div class="rules-card">
-                <div class="rule-item">
-                    <span class="rule-dot" style="background: #64dfdf; box-shadow: 0 0 10px #64dfdf;"></span>
-                    <span data-i18n="rule1"><strong>طابق الألوان:</strong> استقبل الشظايا الملونة بالوجه المطابق للونها في المنشور.</span>
-                </div>
-                <div class="rule-item">
-                    <span class="rule-dot" style="background: #ff2a5f; box-shadow: 0 0 10px #ff2a5f;"></span>
-                    <span data-i18n="rule2"><strong>تجنب الظلام:</strong> الأشواك الداكنة تدمّر المنشور، وتزداد سرعتها مع كل مستوى!</span>
-                </div>
-                <div class="rule-item">
-                    <span class="rule-dot" style="background: #ffd166; box-shadow: 0 0 10px #ffd166;"></span>
-                    <span data-i18n="rule3"><strong>الزمن الذهبي:</strong> املأ العداد لتبطئ الزمن وتحوّل كل الأشواك إلى ذهب!</span>
-                </div>
-            </div>
+            <!-- زر صغير لفتح نافذة الإرشادات وطريقة اللعب -->
+            <button class="guide-toggle-btn" id="open-guide-btn">
+                <span>📖</span>
+                <span data-i18n="howToPlayBtn">طريقة اللعب وتجاوز الأشواك</span>
+                <span>▾</span>
+            </button>
 
             <button class="btn btn-primary" id="start-btn">▶ <span data-i18n="playNow">ابدأ اللعب الآن</span></button>
         </div>
 
         <div style="font-size: 0.78rem; color: var(--text-muted);" data-i18n="controlsHint">
             التحكم: اسحب حول المنشور باللمس أو الفأرة، أو استخدم الأسهم ◄ ►
+        </div>
+    </div>
+
+    <!-- نافذة الإرشادات وطريقة اللعب (How to Play Modal) -->
+    <div class="modal-backdrop hidden" id="guide-modal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <div class="modal-title">📖 <span data-i18n="guideModalTitle">دليل اللعب وتجاوز الأشواك</span></div>
+                <button class="close-btn" data-close-modal="guide-modal">✕</button>
+            </div>
+
+            <div class="guide-step-box">
+                <div class="guide-step-icon">💎</div>
+                <div>
+                    <div style="font-weight: 900; color: var(--neon-mint); margin-bottom: 3px;" data-i18n="guideStep1Title">1. مطابقة الشظايا الملونة</div>
+                    <div style="font-size: 0.84rem; color: #e2e2f0;" data-i18n="guideStep1Desc">أدِر المنشور الرباعي بحيث يستقبل كل لون الشظية المطابقة له لزيادة النقاط والمضاعف.</div>
+                </div>
+            </div>
+
+            <div class="guide-step-box" style="border-color: rgba(255, 42, 95, 0.4); background: rgba(255, 42, 95, 0.08);">
+                <div class="guide-step-icon">💥</div>
+                <div>
+                    <div style="font-weight: 900; color: #ff6b9d; margin-bottom: 3px;" data-i18n="guideStep2Title">2. كيف تتجاوز الأشواك الحمراء؟ (3 طرق)</div>
+                    <div style="font-size: 0.84rem; color: #e2e2f0; line-height: 1.55;" data-i18n="guideStep2Desc">
+                        • <strong>نبضة الصد (💥):</strong> اضغط زر <b>نبضة الصد</b> أو مفتاح <b>Space</b> لإطلاق موجة طاقة تدمّر الأشواك الحمراء المحيطة!<br>
+                        • <strong>التدوير السريع (Deflect):</strong> تدوير المنشور بسرعة لحظة لمس الشوكة يصدّها ويبعدها!<br>
+                        • <strong>الدرع والزمن الذهبي:</strong> الدرع يمتص الضربة، والزمن الذهبي يحول الأشواك إلى ذهب!
+                    </div>
+                </div>
+            </div>
+
+            <div class="guide-step-box">
+                <div class="guide-step-icon">⚡</div>
+                <div>
+                    <div style="font-weight: 900; color: var(--neon-gold); margin-bottom: 3px;" data-i18n="guideStep3Title">3. طاقة الزمن الذهبية</div>
+                    <div style="font-size: 0.84rem; color: #e2e2f0;" data-i18n="guideStep3Desc">عند امتلاء الشريط الذهبي، يتباطأ الزمن وتتحول كل الأشواك الحمراء إلى نقاط ذهبية آمنة!</div>
+                </div>
+            </div>
+
+            <button class="btn btn-primary" data-close-modal="guide-modal" style="width: 100%; font-size: 1rem; padding: 12px; margin-top: 6px;">
+                👍 <span data-i18n="gotItBtn">فهمت، لنبدأ!</span>
+            </button>
         </div>
     </div>
 
@@ -1206,11 +1301,23 @@
                 feverBanner: '✨ وضع الزمن الذهبي! التقط كل شيء! ✨',
                 rotateLeft: 'تدوير يسار',
                 rotateRight: 'تدوير يمين',
+                repelPulseBtn: 'نبضة الصد',
                 soundOn: 'الصوت',
                 dailyCheckin: 'التسجيل اليومي',
                 vipClub: 'نادي VIP',
                 specialOffers: 'عروض خاصة',
                 musicSelect: 'الموسيقى',
+                howToPlayBtn: 'طريقة اللعب وتجاوز الأشواك',
+                guideModalTitle: 'دليل اللعب وتجاوز الأشواك',
+                guideStep1Title: '1. مطابقة الشظايا الملونة',
+                guideStep1Desc: 'أدِر المنشور الرباعي بحيث يستقبل كل لون الشظية المطابقة له لزيادة النقاط والمضاعف.',
+                guideStep2Title: '2. كيف تتجاوز الأشواك الحمراء؟ (3 طرق)',
+                guideStep2Desc: '• <strong>نبضة الصد (💥):</strong> اضغط زر <b>نبضة الصد</b> أو <b>Space</b> لتدمير الأشواك الحمراء القريبة!<br>• <strong>التدوير السريع:</strong> تدوير المنشور بسرعة لحظة وصول الشوكة يصدّها بعيداً!<br>• <strong>الدرع والزمن الذهبي:</strong> الدرع يحميك، والزمن الذهبي يحول الأشواك إلى ذهب!',
+                guideStep3Title: '3. طاقة الزمن الذهبية',
+                guideStep3Desc: 'عند امتلاء الشريط الذهبي، يتباطأ الزمن وتتحول كل الأشواك الحمراء إلى نقاط ذهبية آمنة!',
+                gotItBtn: 'فهمت، لنبدأ!',
+                spikeDeflectedText: '⚡ صدّ سريع!',
+                pulseUsedText: '💥 نبضة الصد!',
                 rule1: '<strong>طابق الألوان:</strong> استقبل الشظايا الملونة بالوجه المطابق للونها في المنشور.',
                 rule2: '<strong>تجنب الظلام:</strong> الأشواك الداكنة تدمّر المنشور، وتزداد سرعتها مع كل مستوى!',
                 rule3: '<strong>الزمن الذهبي:</strong> املأ العداد لتبطئ الزمن وتحوّل كل الأشواك إلى ذهب!',
@@ -1283,11 +1390,23 @@
                 feverBanner: '✨ GOLDEN OVERDRIVE! ABSORB EVERYTHING! ✨',
                 rotateLeft: 'Rotate Left',
                 rotateRight: 'Rotate Right',
+                repelPulseBtn: 'Repel Pulse',
                 soundOn: 'Sound',
                 dailyCheckin: 'Daily Login',
                 vipClub: 'VIP Club',
                 specialOffers: 'Special Offers',
                 musicSelect: 'Music',
+                howToPlayBtn: 'How to Play & Beat Red Spikes',
+                guideModalTitle: 'How to Play & Beat Red Spikes',
+                guideStep1Title: '1. Match Colored Shards',
+                guideStep1Desc: 'Rotate the 4-sided prism so each incoming shard hits its matching color face.',
+                guideStep2Title: '2. How to Bypass Red Spikes (3 Ways)',
+                guideStep2Desc: '• <strong>Repel Pulse (💥):</strong> Press <b>Repel Pulse</b> or <b>Spacebar</b> to blast away nearby red spikes!<br>• <strong>Spin Deflect:</strong> Rotating fast right as a spike hits deflects it safely!<br>• <strong>Shield & Golden Time:</strong> Shields absorb hits, and Golden Time turns spikes into gold!',
+                guideStep3Title: '3. Golden Chrono Energy',
+                guideStep3Desc: 'Fill the golden meter to slow time and turn all red spikes into safe golden points!',
+                gotItBtn: 'Got It, Let’s Play!',
+                spikeDeflectedText: '⚡ Deflected!',
+                pulseUsedText: '💥 Repel Pulse!',
                 rule1: '<strong>Match Colors:</strong> Catch colored shards with the matching prism face.',
                 rule2: '<strong>Avoid Darkness:</strong> Dark spikes shatter your prism and speed up every level!',
                 rule3: '<strong>Golden Time:</strong> Fill the meter to slow time and turn all spikes into gold!',
@@ -1360,11 +1479,23 @@
                 feverBanner: '✨ MODE CHRONO DORÉ ! ABSORBEZ TOUT ! ✨',
                 rotateLeft: 'Pivoter Gauche',
                 rotateRight: 'Pivoter Droite',
+                repelPulseBtn: 'Onde Choc',
                 soundOn: 'Son',
                 dailyCheckin: 'Bonus Quotidien',
                 vipClub: 'Club VIP',
                 specialOffers: 'Offres Spéciales',
                 musicSelect: 'Musique',
+                howToPlayBtn: 'Comment Jouer & Éviter les Pointes',
+                guideModalTitle: 'Guide de Jeu & Pointes Rouges',
+                guideStep1Title: '1. Associez les Éclats Colorés',
+                guideStep1Desc: 'Faites pivoter le prisme pour attraper chaque éclat avec la face de même couleur.',
+                guideStep2Title: '2. Comment Passer les Pointes Rouges ?',
+                guideStep2Desc: '• <strong>Onde de Choc (💥) :</strong> Appuyez sur <b>Onde Choc</b> ou <b>Espace</b> pour détruire les pointes proches !<br>• <strong>Déviation Rapide :</strong> Pivoter vite à l’impact repousse la pointe !<br>• <strong>Bouclier & Temps Doré :</strong> Le bouclier protège et le Temps Doré change les pointes en or !',
+                guideStep3Title: '3. Énergie Chrono Dorée',
+                guideStep3Desc: 'Remplissez la jauge dorée pour ralentir le temps et transformer les pointes en or !',
+                gotItBtn: 'Compris, Jouer !',
+                spikeDeflectedText: '⚡ Dévié !',
+                pulseUsedText: '💥 Onde Choc !',
                 rule1: '<strong>Associez les couleurs :</strong> Attrapez les éclats avec la face de même couleur.',
                 rule2: '<strong>Évitez l’ombre :</strong> Les pointes sombres brisent le prisme et accélèrent !',
                 rule3: '<strong>Temps Doré :</strong> Remplissez la jauge pour ralentir le temps et tout changer en or !',
@@ -1837,6 +1968,8 @@
                 this.lastTime = 0;
                 this.spawnTimer = 0;
                 this.shakeIntensity = 0;
+                this.pulseCooldown = 0;
+                this.prismAngularVelocity = 0;
 
                 // التحكم
                 this.isDragging = false;
@@ -1900,10 +2033,17 @@
                 document.getElementById('btn-rotate-right').addEventListener('click', () => {
                     this.targetPrismAngle += Math.PI / 2;
                 });
+                document.getElementById('btn-repel-pulse').addEventListener('click', () => {
+                    this.triggerRepelPulse();
+                });
 
                 window.addEventListener('keydown', (e) => {
                     if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') this.keys.left = true;
                     else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') this.keys.right = true;
+                    else if (e.code === 'Space') {
+                        e.preventDefault();
+                        this.triggerRepelPulse();
+                    }
                 });
                 window.addEventListener('keyup', (e) => {
                     if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') this.keys.left = false;
@@ -1983,6 +2123,8 @@
 
                 this.spawnTimer = 0.3;
                 this.shakeIntensity = 0;
+                this.pulseCooldown = 0;
+                this.prismAngularVelocity = 0;
 
                 this.updateHUD();
                 this.ambientBg.className = 'ambient-bg';
@@ -1992,6 +2134,39 @@
                 document.getElementById('gameover-screen').classList.add('hidden');
 
                 this.sound.startBGM();
+            }
+
+            // نبضة الصد: تدمر جميع الأشواك الحمراء القريبة وتمنح اللاعب وسيلة فعالة لتجاوزها
+            triggerRepelPulse() {
+                if (this.state !== 'PLAYING' || this.pulseCooldown > 0) return;
+                this.pulseCooldown = 4.5; // فترة شحن سريعة 4.5 ثوانٍ
+                this.sound.playShieldBlock();
+                this.shakeIntensity = 10;
+
+                const blastRadius = this.width * 0.42;
+                this.shockwaves.push({
+                    x: this.centerX,
+                    y: this.centerY,
+                    radius: this.prismRadius,
+                    maxRadius: blastRadius,
+                    color: '#64dfdf',
+                    alpha: 1
+                });
+
+                const dict = TRANSLATIONS[store.data.lang];
+                this.addFloatingText(this.centerX, this.centerY - this.prismRadius - 20, dict.pulseUsedText, '#64dfdf');
+
+                for (let i = this.shards.length - 1; i >= 0; i--) {
+                    const s = this.shards[i];
+                    if (s.isSpike && s.dist <= blastRadius) {
+                        const sx = this.centerX + Math.cos(s.angle) * s.dist;
+                        const sy = this.centerY + Math.sin(s.angle) * s.dist;
+                        this.spawnParticles(sx, sy, '#ff2a5f', 16);
+                        this.score += 15;
+                        this.shards.splice(i, 1);
+                    }
+                }
+                this.updateHUD();
             }
 
             triggerOverdrive() {
@@ -2190,7 +2365,21 @@
                 if (this.keys.left) this.targetPrismAngle -= rotSpeed * dt;
                 if (this.keys.right) this.targetPrismAngle += rotSpeed * dt;
 
+                const prevAngle = this.prismAngle;
                 this.prismAngle += (this.targetPrismAngle - this.prismAngle) * Math.min(1, dt * 18);
+                this.prismAngularVelocity = Math.abs(this.prismAngle - prevAngle) / Math.max(0.001, dt);
+
+                if (this.pulseCooldown > 0) {
+                    this.pulseCooldown = Math.max(0, this.pulseCooldown - dt);
+                    const pulseBtn = document.getElementById('btn-repel-pulse');
+                    if (pulseBtn) {
+                        pulseBtn.disabled = this.pulseCooldown > 0;
+                        const dict = TRANSLATIONS[store.data.lang];
+                        pulseBtn.innerHTML = this.pulseCooldown > 0
+                            ? `⏳ ${this.pulseCooldown.toFixed(1)}s`
+                            : `💥 <span>${dict.repelPulseBtn}</span>`;
+                    }
+                }
 
                 if (this.isOverdrive) {
                     this.overdriveTimer -= dt;
@@ -2242,8 +2431,20 @@
                         }
 
                         if (s.isSpike) {
+                            // 1) التدوير السريع لحظة الاصطدام يصدّ الشوكة الحمراء!
+                            if (this.prismAngularVelocity > 5.5) {
+                                this.sound.playShieldBlock();
+                                this.spawnParticles(sx, sy, '#ff6b9d', 18);
+                                const dict = TRANSLATIONS[store.data.lang];
+                                this.addFloatingText(sx, sy, dict.spikeDeflectedText, '#64dfdf');
+                                this.score += 10;
+                                this.shards.splice(i, 1);
+                                this.updateHUD();
+                                continue;
+                            }
+
+                            // 2) درع الحماية يصد الضربة وينقذ اللاعب!
                             if (this.hasActiveShield) {
-                                // درع الحماية يصد الضربة وينقذ اللاعب!
                                 this.hasActiveShield = false;
                                 this.sound.playShieldBlock();
                                 this.shakeIntensity = 12;
@@ -2913,6 +3114,11 @@
 
             // الموسيقى المتغيرة
             document.getElementById('open-music-btn').addEventListener('click', openMusicModal);
+
+            // فتح نافذة الإرشادات وطريقة اللعب
+            document.getElementById('open-guide-btn').addEventListener('click', () => {
+                document.getElementById('guide-modal').classList.remove('hidden');
+            });
 
             // عداد تنازلي حي للعروض الخاصة
             let offerSeconds = 4 * 3600 + 59 * 60 + 59;
