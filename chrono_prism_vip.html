@@ -1,0 +1,2939 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>منشور الزمن | Chrono Prism</title>
+    <!-- استيراد خطوط عربية ولاتينية حديثة -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700;900&family=Outfit:wght@500;700;900&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --bg-dark: #0f0e17;
+            --bg-light: #1a1829;
+            --text-main: #fffffe;
+            --text-muted: #a7a9be;
+            --neon-pink: #ff6b9d;
+            --neon-cyan: #4ea8de;
+            --neon-mint: #64dfdf;
+            --neon-gold: #ffd166;
+            --vip-gold: linear-gradient(135deg, #ffd166 0%, #f77f00 50%, #fcbf49 100%);
+            --shadow-spike: #ff2a5f;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            font-family: 'Cairo', 'Outfit', sans-serif;
+        }
+
+        html[dir="ltr"] * {
+            font-family: 'Outfit', 'Cairo', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        /* خلفية متحركة ناعمة تتغير حسب المستوى وحالة الزمن الذهبي */
+        .ambient-bg {
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(circle at 50% 50%, #231f3b 0%, #0f0e17 85%);
+            z-index: 0;
+            transition: background 0.6s ease;
+        }
+
+        .ambient-bg.tier-2 {
+            background: radial-gradient(circle at 50% 50%, #192d4a 0%, #0b111e 85%);
+        }
+
+        .ambient-bg.tier-3 {
+            background: radial-gradient(circle at 50% 50%, #38184c 0%, #100817 85%);
+        }
+
+        .ambient-bg.overdrive {
+            background: radial-gradient(circle at 50% 50%, #3d2e14 0%, #140f07 85%) !important;
+        }
+
+        /* كانفاس الخلفية الرئيسية التفاعلية في اللوبي */
+        #lobbyBgCanvas {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        /* حاوية اللعبة الرئيسية */
+        #game-wrapper {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            max-width: 960px;
+            max-height: 960px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            z-index: 2;
+            padding: 12px 16px;
+        }
+
+        /* الشريط العلوي للمعلومات */
+        .hud-top {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 16px;
+            background: rgba(255, 255, 255, 0.06);
+            backdrop-filter: blur(14px);
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+            z-index: 10;
+            gap: 8px;
+        }
+
+        .stat-box {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-width: 64px;
+        }
+
+        .stat-label {
+            font-size: 0.72rem;
+            color: var(--text-muted);
+            font-weight: 700;
+        }
+
+        .stat-value {
+            font-size: 1.25rem;
+            font-weight: 900;
+            color: var(--text-main);
+            text-shadow: 0 0 12px rgba(255, 255, 255, 0.3);
+        }
+
+        .level-pill {
+            background: rgba(100, 223, 223, 0.15);
+            border: 1px solid rgba(100, 223, 223, 0.45);
+            color: var(--neon-mint);
+            padding: 3px 12px;
+            border-radius: 99px;
+            font-size: 0.85rem;
+            font-weight: 900;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .shield-indicator {
+            background: rgba(78, 168, 222, 0.2);
+            border: 1px solid var(--neon-cyan);
+            color: #90e0ef;
+            padding: 2px 10px;
+            border-radius: 99px;
+            font-size: 0.78rem;
+            font-weight: 800;
+            display: none;
+            align-items: center;
+            gap: 4px;
+            box-shadow: 0 0 12px rgba(78, 168, 222, 0.4);
+        }
+
+        .shield-indicator.active {
+            display: inline-flex;
+        }
+
+        #combo-badge {
+            background: linear-gradient(135deg, var(--neon-pink), var(--neon-cyan));
+            padding: 4px 14px;
+            border-radius: 99px;
+            font-weight: 900;
+            font-size: 0.95rem;
+            box-shadow: 0 0 15px rgba(255, 107, 157, 0.5);
+            transition: transform 0.15s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        /* شريط طاقة الزمن + شريط تقدم المستوى */
+        .bars-row {
+            width: 100%;
+            max-width: 520px;
+            margin-top: 6px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            z-index: 10;
+        }
+
+        .overdrive-container {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .overdrive-label {
+            width: 100%;
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: var(--neon-gold);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 4px;
+        }
+
+        .overdrive-bar-bg {
+            width: 100%;
+            height: 9px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 99px;
+            overflow: hidden;
+            border: 1px solid rgba(255, 209, 102, 0.3);
+            position: relative;
+        }
+
+        #overdrive-fill {
+            width: 0%;
+            height: 100%;
+            background: linear-gradient(90deg, var(--neon-mint), var(--neon-gold));
+            border-radius: 99px;
+            box-shadow: 0 0 12px var(--neon-gold);
+            transition: width 0.1s linear;
+        }
+
+        #level-fill {
+            width: 0%;
+            height: 100%;
+            background: linear-gradient(90deg, var(--neon-cyan), var(--neon-pink));
+            border-radius: 99px;
+            box-shadow: 0 0 10px var(--neon-cyan);
+            transition: width 0.2s ease;
+        }
+
+        /* منطقة اللعب Canvas */
+        #canvas-container {
+            position: relative;
+            flex: 1;
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        canvas#gameCanvas {
+            display: block;
+            touch-action: none;
+            cursor: pointer;
+        }
+
+        /* الشريط السفلي وأزرار التحكم */
+        .hud-bottom {
+            width: 100%;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            z-index: 10;
+            padding-bottom: 4px;
+        }
+
+        .btn {
+            background: rgba(255, 255, 255, 0.08);
+            color: var(--text-main);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            padding: 9px 16px;
+            border-radius: 15px;
+            font-size: 0.9rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            transition: all 0.2s ease;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.25);
+        }
+
+        .btn:hover {
+            background: rgba(255, 255, 255, 0.16);
+            transform: translateY(-2px);
+        }
+
+        .btn:active {
+            transform: scale(0.95);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #ff6b9d, #7b2cbf);
+            border: none;
+            padding: 15px 42px;
+            font-size: 1.25rem;
+            font-weight: 900;
+            border-radius: 22px;
+            box-shadow: 0 10px 30px rgba(255, 107, 157, 0.5);
+        }
+
+        .btn-primary:hover {
+            box-shadow: 0 12px 36px rgba(255, 107, 157, 0.75);
+            filter: brightness(1.12);
+        }
+
+        .btn-vip {
+            background: var(--vip-gold);
+            color: #1a1100;
+            border: none;
+            font-weight: 900;
+            box-shadow: 0 6px 20px rgba(255, 209, 102, 0.45);
+        }
+
+        .btn-offer {
+            background: linear-gradient(135deg, #ff2a5f, #ff7b00);
+            border: none;
+            font-weight: 800;
+            box-shadow: 0 6px 20px rgba(255, 42, 95, 0.4);
+        }
+
+        /* نوافذ البداية واللوبي والمنبثقات (Modals) */
+        .overlay-screen {
+            position: absolute;
+            inset: 0;
+            background: rgba(15, 14, 23, 0.72);
+            backdrop-filter: blur(8px);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            z-index: 50;
+            padding: 18px;
+            text-align: center;
+            transition: opacity 0.3s ease;
+            overflow-y: auto;
+        }
+
+        .overlay-screen.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        /* شريط اللوبي العلوي: العملات، الجواهر، اللغة، VIP */
+        .lobby-top-bar {
+            width: 100%;
+            max-width: 820px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            background: rgba(20, 18, 34, 0.82);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            padding: 10px 16px;
+            border-radius: 20px;
+            box-shadow: 0 8px 28px rgba(0, 0, 0, 0.4);
+        }
+
+        .currency-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .currency-pill {
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            padding: 5px 13px;
+            border-radius: 99px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-weight: 800;
+            font-size: 0.9rem;
+        }
+
+        .vip-status-badge {
+            padding: 5px 14px;
+            border-radius: 99px;
+            font-size: 0.85rem;
+            font-weight: 900;
+            background: rgba(255, 255, 255, 0.08);
+            color: var(--text-muted);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            cursor: pointer;
+            transition: all 0.25s ease;
+        }
+
+        .vip-status-badge.active {
+            background: var(--vip-gold);
+            color: #1a1100;
+            border-color: #fff3b0;
+            box-shadow: 0 0 18px rgba(255, 209, 102, 0.65);
+        }
+
+        .lang-select {
+            background: rgba(255, 255, 255, 0.1);
+            color: var(--text-main);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            padding: 6px 12px;
+            border-radius: 12px;
+            font-weight: 700;
+            font-size: 0.85rem;
+            cursor: pointer;
+            outline: none;
+        }
+
+        .lang-select option {
+            background: #1a1829;
+            color: #fff;
+        }
+
+        /* مركز شاشة البداية */
+        .lobby-center {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            my: auto;
+            max-width: 560px;
+            width: 100%;
+            padding: 10px 0;
+        }
+
+        .game-title {
+            font-size: clamp(2.3rem, 6vw, 3.8rem);
+            font-weight: 900;
+            background: linear-gradient(135deg, #64dfdf, #ff6b9d, #ffd166);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 6px;
+            filter: drop-shadow(0 4px 20px rgba(100, 223, 223, 0.35));
+        }
+
+        .game-subtitle {
+            color: #d6d7e8;
+            font-size: 0.98rem;
+            max-width: 460px;
+            line-height: 1.55;
+            margin-bottom: 18px;
+        }
+
+        /* أزرار الميزات السريعة في اللوبي */
+        .lobby-features-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            width: 100%;
+            max-width: 480px;
+            margin-bottom: 20px;
+        }
+
+        @media (min-width: 540px) {
+            .lobby-features-grid {
+                grid-template-columns: repeat(4, 1fr);
+            }
+        }
+
+        .feature-tile {
+            background: rgba(25, 23, 42, 0.85);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 18px;
+            padding: 12px 8px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            position: relative;
+            transition: all 0.2s ease;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+        }
+
+        .feature-tile:hover {
+            transform: translateY(-3px);
+            border-color: var(--neon-cyan);
+            background: rgba(38, 35, 64, 0.95);
+        }
+
+        .feature-tile.vip-tile {
+            border-color: rgba(255, 209, 102, 0.45);
+            background: linear-gradient(180deg, rgba(255, 209, 102, 0.14), rgba(25, 23, 42, 0.88));
+        }
+
+        .feature-icon {
+            font-size: 1.55rem;
+        }
+
+        .feature-name {
+            font-size: 0.8rem;
+            font-weight: 800;
+            color: var(--text-main);
+        }
+
+        .notif-dot {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            width: 10px;
+            height: 10px;
+            background: #ff2a5f;
+            border-radius: 50%;
+            box-shadow: 0 0 8px #ff2a5f;
+            animation: pulseDot 1.4s infinite;
+        }
+
+        @keyframes pulseDot {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.35); }
+        }
+
+        .rules-card {
+            background: rgba(20, 18, 34, 0.78);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 18px;
+            padding: 12px 18px;
+            margin-bottom: 18px;
+            max-width: 480px;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            text-align: start;
+        }
+
+        .rule-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 0.85rem;
+            color: #e2e2f0;
+        }
+
+        .rule-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        /* النوافذ المنبثقة (التسجيل اليومي، VIP، العروض الخاصة، الموسيقى) */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(10, 9, 18, 0.84);
+            backdrop-filter: blur(12px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            padding: 16px;
+            transition: opacity 0.25s ease;
+        }
+
+        .modal-backdrop.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .modal-card {
+            background: #181629;
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            border-radius: 24px;
+            width: 100%;
+            max-width: 540px;
+            max-height: 88vh;
+            overflow-y: auto;
+            padding: 22px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65);
+            position: relative;
+            text-align: start;
+        }
+
+        .modal-card.vip-border {
+            border: 2px solid #ffd166;
+            box-shadow: 0 0 40px rgba(255, 209, 102, 0.25);
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .modal-title {
+            font-size: 1.35rem;
+            font-weight: 900;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .close-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: none;
+            color: #fff;
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            font-size: 1.1rem;
+            font-weight: 900;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .close-btn:hover {
+            background: #ff2a5f;
+        }
+
+        /* شبكة التسجيل اليومي 7 أيام */
+        .daily-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            margin-bottom: 18px;
+        }
+
+        .day-card {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 16px;
+            padding: 10px 6px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+            text-align: center;
+            position: relative;
+        }
+
+        .day-card.day-7 {
+            grid-column: span 2;
+            background: linear-gradient(135deg, rgba(255, 209, 102, 0.18), rgba(255, 107, 157, 0.18));
+            border-color: rgba(255, 209, 102, 0.5);
+        }
+
+        .day-card.claimed {
+            opacity: 0.55;
+            border-color: #64dfdf;
+        }
+
+        .day-card.active-day {
+            border: 2px solid #ffd166;
+            background: rgba(255, 209, 102, 0.15);
+            box-shadow: 0 0 18px rgba(255, 209, 102, 0.35);
+        }
+
+        /* بطاقات العروض الخاصة و VIP */
+        .offer-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .offer-item {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 18px;
+            padding: 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .discount-tag {
+            background: #ff2a5f;
+            color: #fff;
+            font-size: 0.72rem;
+            font-weight: 900;
+            padding: 2px 8px;
+            border-radius: 8px;
+            display: inline-block;
+            margin-bottom: 4px;
+        }
+
+        .vip-perks-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-bottom: 18px;
+        }
+
+        .vip-perk-row {
+            background: rgba(255, 209, 102, 0.08);
+            border: 1px solid rgba(255, 209, 102, 0.25);
+            padding: 10px 14px;
+            border-radius: 14px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 0.9rem;
+        }
+
+        .track-card {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            padding: 12px 16px;
+            border-radius: 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .track-card.selected {
+            border-color: var(--neon-mint);
+            background: rgba(100, 223, 223, 0.14);
+        }
+
+        /* تنسيقات بطاقات الشراء بالأموال الحقيقية وبوابة الدفع */
+        .price-pill {
+            background: linear-gradient(135deg, #10b981, #059669);
+            color: #ffffff;
+            font-weight: 900;
+            padding: 8px 16px;
+            border-radius: 14px;
+            font-size: 0.95rem;
+            border: none;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(16, 185, 129, 0.4);
+            white-space: nowrap;
+            direction: ltr;
+            transition: all 0.2s ease;
+        }
+
+        .price-pill:hover {
+            filter: brightness(1.12);
+            transform: translateY(-2px);
+        }
+
+        .price-pill:disabled {
+            background: rgba(255, 255, 255, 0.15);
+            box-shadow: none;
+            cursor: default;
+            transform: none;
+        }
+
+        .vip-tiers-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+
+        .vip-tier-box {
+            background: rgba(255, 209, 102, 0.08);
+            border: 1px solid rgba(255, 209, 102, 0.35);
+            border-radius: 18px;
+            padding: 14px 12px;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .vip-tier-box.best-value {
+            border: 2px solid #ffd166;
+            background: linear-gradient(180deg, rgba(255, 209, 102, 0.2), rgba(24, 22, 41, 0.9));
+            box-shadow: 0 0 22px rgba(255, 209, 102, 0.25);
+        }
+
+        .pay-methods-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin: 14px 0 18px;
+        }
+
+        .pay-method-btn {
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 14px;
+            padding: 12px 16px;
+            color: var(--text-main);
+            font-weight: 800;
+            font-size: 0.95rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .pay-method-btn.selected {
+            border-color: var(--neon-gold);
+            background: rgba(255, 209, 102, 0.14);
+            box-shadow: 0 0 15px rgba(255, 209, 102, 0.25);
+        }
+
+        .score-summary {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 24px;
+            background: rgba(255, 255, 255, 0.06);
+            padding: 16px 28px;
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+        }
+
+        /* إشعارات عائمة داخل اللعبة */
+        #fever-banner {
+            position: absolute;
+            top: 17%;
+            left: 50%;
+            transform: translateX(-50%) scale(0.8);
+            background: linear-gradient(90deg, #ffd166, #ff9f1c);
+            color: #140f07;
+            font-weight: 900;
+            font-size: 1rem;
+            padding: 6px 22px;
+            border-radius: 99px;
+            box-shadow: 0 0 25px rgba(255, 209, 102, 0.8);
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            z-index: 20;
+            white-space: nowrap;
+        }
+
+        #fever-banner.active {
+            opacity: 1;
+            transform: translateX(-50%) scale(1);
+        }
+
+        /* إشعار Toast أنيق بدلاً من alert */
+        #toast-msg {
+            position: fixed;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%) translateY(80px);
+            background: linear-gradient(135deg, #231f3b, #141224);
+            color: #fff;
+            border: 1px solid var(--neon-gold);
+            padding: 10px 24px;
+            border-radius: 99px;
+            font-weight: 800;
+            font-size: 0.92rem;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            z-index: 200;
+            opacity: 0;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            pointer-events: none;
+        }
+
+        #toast-msg.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="ambient-bg" id="ambient-bg"></div>
+    <!-- خلفية اللوبي التفاعلية المتحركة -->
+    <canvas id="lobbyBgCanvas"></canvas>
+
+    <div id="game-wrapper">
+        <!-- الشريط العلوي أثناء اللعب -->
+        <div class="hud-top">
+            <div class="stat-box">
+                <span class="stat-label" data-i18n="score">النقاط</span>
+                <span class="stat-value" id="score-display">0</span>
+            </div>
+
+            <div class="stat-box">
+                <div class="level-pill">
+                    <span>⚡</span>
+                    <span data-i18n="level">المستوى</span>
+                    <span id="level-display">1</span>
+                </div>
+                <div class="shield-indicator" id="hud-shield-badge">
+                    <span>🛡️</span>
+                    <span data-i18n="shieldActive">درع نشط</span>
+                </div>
+            </div>
+
+            <div class="stat-box">
+                <span class="stat-label" data-i18n="multiplier">المضاعف</span>
+                <div id="combo-badge">x1</div>
+            </div>
+
+            <div class="stat-box">
+                <span class="stat-label" data-i18n="highScore">أعلى نتيجة</span>
+                <span class="stat-value" id="highscore-display">0</span>
+            </div>
+        </div>
+
+        <!-- شريطا طاقة الزمن وتقدم المستوى -->
+        <div class="bars-row">
+            <div class="overdrive-container">
+                <div class="overdrive-label">
+                    <span data-i18n="goldenTime">⚡ طاقة الزمن الذهبية</span>
+                    <span id="overdrive-percent">0%</span>
+                </div>
+                <div class="overdrive-bar-bg">
+                    <div id="overdrive-fill"></div>
+                </div>
+            </div>
+
+            <div class="overdrive-container">
+                <div class="overdrive-label" style="color: var(--neon-mint);">
+                    <span data-i18n="nextLevel">🚀 التقدم للمستوى التالي</span>
+                    <span id="level-percent">0%</span>
+                </div>
+                <div class="overdrive-bar-bg" style="border-color: rgba(100, 223, 223, 0.35);">
+                    <div id="level-fill"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- إشعار الوضع الذهبي -->
+        <div id="fever-banner" data-i18n="feverBanner">✨ وضع الزمن الذهبي! التقط كل شيء! ✨</div>
+
+        <!-- حاوية الرسم -->
+        <div id="canvas-container">
+            <canvas id="gameCanvas"></canvas>
+        </div>
+
+        <!-- أزرار التحكم السفلية خارج منطقة الرسم -->
+        <div class="hud-bottom">
+            <button class="btn" id="btn-rotate-left">↺ <span data-i18n="rotateLeft">تدوير يسار</span></button>
+            <button class="btn" id="btn-music-hud">🎵 <span id="hud-track-name">نبض الكون</span></button>
+            <button class="btn" id="btn-mute">🔊 <span data-i18n="soundOn">الصوت</span></button>
+            <button class="btn" id="btn-home-hud">🏠</button>
+            <button class="btn" id="btn-rotate-right"><span data-i18n="rotateRight">تدوير يمين</span> ↻</button>
+        </div>
+    </div>
+
+    <!-- شاشة البداية واللوبي الرئيسي -->
+    <div class="overlay-screen" id="start-screen">
+        <!-- شريط اللوبي العلوي -->
+        <div class="lobby-top-bar">
+            <div class="currency-group">
+                <div class="currency-pill" title="العملات الذهبية">
+                    <span>🪙</span>
+                    <span id="lobby-coins">0</span>
+                </div>
+                <div class="currency-pill" title="جواهر الزمن">
+                    <span>💎</span>
+                    <span id="lobby-gems">0</span>
+                </div>
+                <div class="currency-pill" title="دروع الحماية">
+                    <span>🛡️</span>
+                    <span id="lobby-shields">0</span>
+                </div>
+            </div>
+
+            <div class="currency-group">
+                <button class="vip-status-badge" id="lobby-vip-badge">👑 VIP: غير مفعل</button>
+                <select class="lang-select" id="lang-switcher" aria-label="Language">
+                    <option value="ar">🇸🇦 العربية</option>
+                    <option value="en">🇺🇸 English</option>
+                    <option value="fr">🇫🇷 Français</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- وسط شاشة البداية -->
+        <div class="lobby-center">
+            <h1 class="game-title" data-i18n="gameTitle">منشور الزمن</h1>
+            <p class="game-subtitle" data-i18n="gameSubtitle">أدِر درع المنشور البلوري لمطابقة شظايا الضوء الملونة وصدّ أشواك الظلام القادمة من كل اتجاه!</p>
+
+            <!-- شبكة الميزات التفاعلية -->
+            <div class="lobby-features-grid">
+                <div class="feature-tile" id="open-daily-btn">
+                    <span class="notif-dot" id="daily-notif-dot"></span>
+                    <span class="feature-icon">📅</span>
+                    <span class="feature-name" data-i18n="dailyCheckin">التسجيل اليومي</span>
+                </div>
+
+                <div class="feature-tile vip-tile" id="open-vip-btn">
+                    <span class="feature-icon">👑</span>
+                    <span class="feature-name" data-i18n="vipClub">نادي VIP</span>
+                </div>
+
+                <div class="feature-tile" id="open-offers-btn">
+                    <span class="notif-dot"></span>
+                    <span class="feature-icon">🎁</span>
+                    <span class="feature-name" data-i18n="specialOffers">عروض خاصة</span>
+                </div>
+
+                <div class="feature-tile" id="open-music-btn">
+                    <span class="feature-icon">🎶</span>
+                    <span class="feature-name" data-i18n="musicSelect">الموسيقى</span>
+                </div>
+            </div>
+
+            <div class="rules-card">
+                <div class="rule-item">
+                    <span class="rule-dot" style="background: #64dfdf; box-shadow: 0 0 10px #64dfdf;"></span>
+                    <span data-i18n="rule1"><strong>طابق الألوان:</strong> استقبل الشظايا الملونة بالوجه المطابق للونها في المنشور.</span>
+                </div>
+                <div class="rule-item">
+                    <span class="rule-dot" style="background: #ff2a5f; box-shadow: 0 0 10px #ff2a5f;"></span>
+                    <span data-i18n="rule2"><strong>تجنب الظلام:</strong> الأشواك الداكنة تدمّر المنشور، وتزداد سرعتها مع كل مستوى!</span>
+                </div>
+                <div class="rule-item">
+                    <span class="rule-dot" style="background: #ffd166; box-shadow: 0 0 10px #ffd166;"></span>
+                    <span data-i18n="rule3"><strong>الزمن الذهبي:</strong> املأ العداد لتبطئ الزمن وتحوّل كل الأشواك إلى ذهب!</span>
+                </div>
+            </div>
+
+            <button class="btn btn-primary" id="start-btn">▶ <span data-i18n="playNow">ابدأ اللعب الآن</span></button>
+        </div>
+
+        <div style="font-size: 0.78rem; color: var(--text-muted);" data-i18n="controlsHint">
+            التحكم: اسحب حول المنشور باللمس أو الفأرة، أو استخدم الأسهم ◄ ►
+        </div>
+    </div>
+
+    <!-- شاشة نهاية اللعبة -->
+    <div class="overlay-screen hidden" id="gameover-screen" style="justify-content: center;">
+        <h2 class="game-title" style="font-size: 2.5rem;" data-i18n="gameOverTitle">انتهت الجولة!</h2>
+        <p class="game-subtitle" id="gameover-reason">اصطدمت بشظية غير متطابقة!</p>
+
+        <div class="score-summary">
+            <div class="stat-box">
+                <span class="stat-label" data-i18n="finalScore">نتيجتك النهائية</span>
+                <span class="stat-value" id="final-score" style="color: var(--neon-cyan);">0</span>
+            </div>
+            <div class="stat-box">
+                <span class="stat-label" data-i18n="levelReached">المستوى</span>
+                <span class="stat-value" id="final-level" style="color: var(--neon-mint);">1</span>
+            </div>
+            <div class="stat-box">
+                <span class="stat-label" data-i18n="earnedCoins">عملات مكتسبة</span>
+                <span class="stat-value" id="final-coins" style="color: var(--neon-gold);">+0</span>
+            </div>
+        </div>
+
+        <div style="display: flex; gap: 12px; flex-wrap: wrap; justify-content: center;">
+            <button class="btn btn-primary" id="restart-btn">↻ <span data-i18n="playAgain">العب مجدداً</span></button>
+            <button class="btn" id="back-lobby-btn" style="padding: 15px 24px; border-radius: 22px;">🏠 <span data-i18n="mainLobby">القائمة الرئيسية</span></button>
+        </div>
+    </div>
+
+    <!-- نافذة التسجيل اليومي (7 أيام) -->
+    <div class="modal-backdrop hidden" id="daily-modal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <div class="modal-title">📅 <span data-i18n="dailyModalTitle">مكافآت التسجيل اليومي</span></div>
+                <button class="close-btn" data-close-modal="daily-modal">✕</button>
+            </div>
+            <p style="font-size: 0.88rem; color: var(--text-muted); margin-bottom: 14px;" data-i18n="dailyDesc">
+                سجّل دخولك يومياً للحصول على عملات، جواهر، ودروع مجانية، وجائزة VIP كبرى في اليوم السابع!
+            </p>
+            <div class="daily-grid" id="daily-grid"></div>
+            <button class="btn btn-primary" id="claim-daily-btn" style="width: 100%; font-size: 1.05rem; padding: 12px;">
+                🎁 <span data-i18n="claimReward">استلام مكافأة اليوم</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- نافذة VIP و Premium -->
+    <div class="modal-backdrop hidden" id="vip-modal">
+        <div class="modal-card vip-border">
+            <div class="modal-header">
+                <div class="modal-title" style="color: var(--neon-gold);">👑 <span data-i18n="vipModalTitle">عضوية VIP & Premium الملكية</span></div>
+                <button class="close-btn" data-close-modal="vip-modal">✕</button>
+            </div>
+
+            <div class="vip-perks-list">
+                <div class="vip-perk-row">
+                    <span style="font-size: 1.4rem;">✨</span>
+                    <span data-i18n="vipPerk1"><strong>مظهر المنشور الملكي الذهبي:</strong> هالة ماسية وتأثيرات بصرية حصرية أثناء اللعب.</span>
+                </div>
+                <div class="vip-perk-row">
+                    <span style="font-size: 1.4rem;">⚡</span>
+                    <span data-i18n="vipPerk2"><strong>مضاعفة النقاط والعملات (2x):</strong> احصل على ضعف النقاط والعملات في كل جولة!</span>
+                </div>
+                <div class="vip-perk-row">
+                    <span style="font-size: 1.4rem;">🛡️</span>
+                    <span data-i18n="vipPerk3"><strong>درع حماية تلقائي:</strong> تبدأ كل جولة بدرع يصدّ ضربة قاتلة واحدة مجاناً.</span>
+                </div>
+                <div class="vip-perk-row">
+                    <span style="font-size: 1.4rem;">🎼</span>
+                    <span data-i18n="vipPerk4"><strong>موسيقى VIP الملكية:</strong> فتح اللحن الحصري "سيمفونية التاج الذهبي".</span>
+                </div>
+            </div>
+
+            <div class="vip-tiers-grid">
+                <div class="vip-tier-box">
+                    <div style="font-size: 0.8rem; color: var(--neon-cyan); font-weight: 800;" data-i18n="vipMonthlyBadge">اشتراك شهري</div>
+                    <div style="font-weight: 900; font-size: 1.05rem;" data-i18n="vipMonthlyTitle">VIP الشهري</div>
+                    <div style="font-size: 0.78rem; color: var(--text-muted);" data-i18n="vipMonthlyBonus">+ 50 جوهرة فوراً</div>
+                    <button class="btn btn-vip" id="buy-vip-monthly-btn" style="width: 100%; padding: 10px; font-size: 0.95rem; direction: ltr;">
+                        $4.99 / mo
+                    </button>
+                </div>
+
+                <div class="vip-tier-box best-value">
+                    <div style="font-size: 0.8rem; color: var(--neon-gold); font-weight: 900;" data-i18n="vipLifetimeBadge">🔥 الأكثر طلباً • مدى الحياة</div>
+                    <div style="font-weight: 900; font-size: 1.05rem;" data-i18n="vipLifetimeTitle">Premium الدائم</div>
+                    <div style="font-size: 0.78rem; color: var(--text-muted);" data-i18n="vipLifetimeBonus">+ 200 جوهرة + 5 دروع</div>
+                    <button class="btn btn-vip" id="buy-vip-lifetime-btn" style="width: 100%; padding: 10px; font-size: 0.95rem; direction: ltr;">
+                        $9.99
+                    </button>
+                </div>
+            </div>
+
+            <div style="text-align: center; font-size: 0.75rem; color: var(--text-muted);" data-i18n="secureCheckoutNote">
+                🔒 دفع إلكتروني آمن ومباشر عبر المتجر الرسمي
+            </div>
+        </div>
+    </div>
+
+    <!-- نافذة بوابة الدفع الحقيقية المحاكية (Real-Money Checkout Modal) -->
+    <div class="modal-backdrop hidden" id="checkout-modal" style="z-index: 120;">
+        <div class="modal-card vip-border" style="max-width: 440px;">
+            <div class="modal-header">
+                <div class="modal-title">💳 <span data-i18n="checkoutTitle">إتمام الشراء الآمن</span></div>
+                <button class="close-btn" data-close-modal="checkout-modal">✕</button>
+            </div>
+
+            <div style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); border-radius: 16px; padding: 14px; margin-bottom: 12px;">
+                <div style="font-size: 0.8rem; color: var(--text-muted);" data-i18n="selectedPackageLabel">الباقة المختارة:</div>
+                <div id="checkout-item-name" style="font-size: 1.1rem; font-weight: 900; color: var(--neon-gold); margin: 4px 0;"></div>
+                <div id="checkout-item-desc" style="font-size: 0.84rem; color: #e2e2f0;"></div>
+                <div style="margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.1); display: flex; justify-content: space-between; align-items: center;">
+                    <span style="font-weight: 800;" data-i18n="totalAmountLabel">المبلغ الإجمالي:</span>
+                    <span id="checkout-item-price" style="font-size: 1.25rem; font-weight: 900; color: #10b981; direction: ltr;">$0.00</span>
+                </div>
+            </div>
+
+            <div style="font-size: 0.85rem; font-weight: 800; color: var(--text-muted);" data-i18n="choosePayMethod">اختر وسيلة الدفع:</div>
+            <div class="pay-methods-list" id="pay-methods-list">
+                <div class="pay-method-btn selected" data-method="Apple Pay">
+                    <span> Apple Pay</span>
+                    <span style="color: var(--neon-gold);">●</span>
+                </div>
+                <div class="pay-method-btn" data-method="Google Pay">
+                    <span>🇬 Google Pay</span>
+                    <span style="color: var(--text-muted);">○</span>
+                </div>
+                <div class="pay-method-btn" data-method="Visa / Mastercard">
+                    <span>💳 Visa / Mastercard •••• 4829</span>
+                    <span style="color: var(--text-muted);">○</span>
+                </div>
+            </div>
+
+            <button class="btn btn-vip" id="confirm-payment-btn" style="width: 100%; padding: 14px; font-size: 1.05rem;">
+                🔒 <span data-i18n="confirmPurchaseBtn">تأكيد الدفع الآن</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- نافذة العروض الخاصة -->
+    <div class="modal-backdrop hidden" id="offers-modal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <div class="modal-title">🎁 <span data-i18n="offersModalTitle">عروض خاصة محدودة الوقت</span></div>
+                <button class="close-btn" data-close-modal="offers-modal">✕</button>
+            </div>
+            <div style="background: rgba(255,42,95,0.15); border: 1px solid rgba(255,42,95,0.4); padding: 8px 14px; border-radius: 12px; margin-bottom: 14px; display: flex; justify-content: space-between; font-size: 0.85rem; font-weight: 800;">
+                <span data-i18n="offerEndsIn">⏳ ينتهي العرض خلال:</span>
+                <span id="offer-countdown" style="color: var(--neon-gold); direction: ltr;">04:59:59</span>
+            </div>
+            <div class="offer-list" id="offers-list"></div>
+        </div>
+    </div>
+
+    <!-- نافذة اختيار الموسيقى المتغيرة -->
+    <div class="modal-backdrop hidden" id="music-modal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <div class="modal-title">🎶 <span data-i18n="musicModalTitle">اختر الموسيقى التفاعلية</span></div>
+                <button class="close-btn" data-close-modal="music-modal">✕</button>
+            </div>
+            <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 14px;" data-i18n="musicDesc">
+                تتغير سرعة وإيقاع الموسيقى تلقائياً كلما ارتفع مستواك وزادت صعوبة اللعبة!
+            </p>
+            <div class="offer-list" id="music-tracks-list"></div>
+        </div>
+    </div>
+
+    <!-- إشعار Toast -->
+    <div id="toast-msg"></div>
+
+    <script>
+        /**
+         * ============================================================================
+         * 1. نظام الترجمة وتعدد اللغات (Localization System: AR, EN, FR)
+         * ============================================================================
+         */
+        const TRANSLATIONS = {
+            ar: {
+                dir: 'rtl',
+                gameTitle: 'منشور الزمن',
+                gameSubtitle: 'أدِر درع المنشور البلوري لمطابقة شظايا الضوء الملونة وصدّ أشواك الظلام القادمة من كل اتجاه!',
+                score: 'النقاط',
+                level: 'المستوى',
+                shieldActive: 'درع نشط',
+                multiplier: 'المضاعف',
+                highScore: 'أعلى نتيجة',
+                goldenTime: '⚡ طاقة الزمن الذهبية',
+                nextLevel: '🚀 التقدم للمستوى التالي',
+                feverBanner: '✨ وضع الزمن الذهبي! التقط كل شيء! ✨',
+                rotateLeft: 'تدوير يسار',
+                rotateRight: 'تدوير يمين',
+                soundOn: 'الصوت',
+                dailyCheckin: 'التسجيل اليومي',
+                vipClub: 'نادي VIP',
+                specialOffers: 'عروض خاصة',
+                musicSelect: 'الموسيقى',
+                rule1: '<strong>طابق الألوان:</strong> استقبل الشظايا الملونة بالوجه المطابق للونها في المنشور.',
+                rule2: '<strong>تجنب الظلام:</strong> الأشواك الداكنة تدمّر المنشور، وتزداد سرعتها مع كل مستوى!',
+                rule3: '<strong>الزمن الذهبي:</strong> املأ العداد لتبطئ الزمن وتحوّل كل الأشواك إلى ذهب!',
+                playNow: 'ابدأ اللعب الآن',
+                controlsHint: 'التحكم: اسحب حول المنشور باللمس أو الفأرة، أو استخدم الأسهم ◄ ►',
+                gameOverTitle: 'انتهت الجولة!',
+                finalScore: 'نتيجتك النهائية',
+                levelReached: 'المستوى',
+                earnedCoins: 'عملات مكتسبة',
+                playAgain: 'العب مجدداً',
+                mainLobby: 'القائمة الرئيسية',
+                dailyModalTitle: 'مكافآت التسجيل اليومي',
+                dailyDesc: 'سجّل دخولك يومياً للحصول على عملات، جواهر، ودروع مجانية، وجائزة VIP كبرى في اليوم السابع!',
+                claimReward: 'استلام مكافأة اليوم',
+                claimedToday: 'تم الاستلام اليوم ✓',
+                dayLabel: 'اليوم',
+                vipModalTitle: 'عضوية VIP & Premium الملكية',
+                vipPerk1: '<strong>مظهر المنشور الملكي الذهبي:</strong> هالة ماسية وتأثيرات بصرية حصرية أثناء اللعب.',
+                vipPerk2: '<strong>مضاعفة النقاط والعملات (2x):</strong> احصل على ضعف النقاط والعملات في كل جولة!',
+                vipPerk3: '<strong>درع حماية تلقائي:</strong> تبدأ كل جولة بدرع يصدّ ضربة قاتلة واحدة مجاناً.',
+                vipPerk4: '<strong>موسيقى VIP الملكية:</strong> فتح اللحن الحصري "سيمفونية التاج الذهبي".',
+                vipMonthlyBadge: 'اشتراك شهري',
+                vipMonthlyTitle: 'VIP الشهري',
+                vipMonthlyBonus: '+ 50 جوهرة فوراً',
+                vipLifetimeBadge: '🔥 الأكثر طلباً • مدى الحياة',
+                vipLifetimeTitle: 'Premium الدائم',
+                vipLifetimeBonus: '+ 200 جوهرة + 5 دروع',
+                secureCheckoutNote: '🔒 دفع إلكتروني آمن ومباشر عبر المتجر الرسمي',
+                checkoutTitle: 'إتمام الشراء الآمن',
+                selectedPackageLabel: 'الباقة المختارة:',
+                totalAmountLabel: 'المبلغ الإجمالي:',
+                choosePayMethod: 'اختر وسيلة الدفع:',
+                confirmPurchaseBtn: 'تأكيد الدفع الآن',
+                processingPayment: '⏳ جاري معالجة الدفع...',
+                paymentSuccessToast: '✅ تمت عملية الشراء بنجاح! شكراً لدعمك!',
+                vipActiveText: '👑 VIP: مفعل (2x)',
+                vipInactiveText: '👑 VIP: غير مفعل',
+                offersModalTitle: 'عروض خاصة محدودة الوقت',
+                offerEndsIn: '⏳ ينتهي العرض خلال:',
+                musicModalTitle: 'اختر الموسيقى التفاعلية',
+                musicDesc: 'تتغير سرعة وإيقاع الموسيقى تلقائياً كلما ارتفع مستواك وزادت صعوبة اللعبة!',
+                reasonSpike: 'اخترقت شوكة الظلام درع المنشور!',
+                reasonWrongColor: 'لون الشظية لم يطابق وجه المنشور!',
+                shieldSavedToast: '🛡️ درع الحماية أنقذك من الاصطدام!',
+                levelUpToast: '🚀 ارتفع المستوى! الصعوبة والسرعة تزداد!',
+                notEnoughCurrency: 'عذراً، رصيدك غير كافٍ!',
+                vipUnlockedToast: '👑 مبروك! تم تفعيل عضوية VIP & Premium الملكية بنجاح!',
+                offerClaimedToast: '🎁 تم تفعيل الباقة وإضافة المحتويات لحسابك!',
+                trackNames: ['نبض الكون', 'اندفاع النيون', 'تأمل المنشور', '👑 سيمفونية التاج (VIP)'],
+                offer1Title: 'باقة المنشور الفضية ($0.99)',
+                offer1Desc: '1,200 عملة ذهبية + 80 جوهرة + 3 دروع حماية',
+                offer2Title: 'كنز الجواهر الملكي ($2.99)',
+                offer2Desc: '450 جوهرة زمن + 3,500 عملة ذهبية + 5 دروع',
+                offer3Title: 'حزمة الأسطورة الشاملة ($6.99)',
+                offer3Desc: 'عضوية VIP دائمة + 1,000 جوهرة + 10,000 عملة',
+                offer4Title: 'هدية ترحيب مجانية',
+                offer4Desc: '200 عملة + 15 جوهرة + 1 درع مجاناً'
+            },
+            en: {
+                dir: 'ltr',
+                gameTitle: 'Chrono Prism',
+                gameSubtitle: 'Rotate the crystal prism shield to match incoming light shards and deflect dark spikes from all angles!',
+                score: 'Score',
+                level: 'Level',
+                shieldActive: 'Shield Active',
+                multiplier: 'Combo',
+                highScore: 'Best',
+                goldenTime: '⚡ Golden Chrono Energy',
+                nextLevel: '🚀 Next Level Progress',
+                feverBanner: '✨ GOLDEN OVERDRIVE! ABSORB EVERYTHING! ✨',
+                rotateLeft: 'Rotate Left',
+                rotateRight: 'Rotate Right',
+                soundOn: 'Sound',
+                dailyCheckin: 'Daily Login',
+                vipClub: 'VIP Club',
+                specialOffers: 'Special Offers',
+                musicSelect: 'Music',
+                rule1: '<strong>Match Colors:</strong> Catch colored shards with the matching prism face.',
+                rule2: '<strong>Avoid Darkness:</strong> Dark spikes shatter your prism and speed up every level!',
+                rule3: '<strong>Golden Time:</strong> Fill the meter to slow time and turn all spikes into gold!',
+                playNow: 'Play Now',
+                controlsHint: 'Controls: Drag around the prism with touch/mouse, or use Arrow keys ◄ ►',
+                gameOverTitle: 'Run Complete!',
+                finalScore: 'Final Score',
+                levelReached: 'Level',
+                earnedCoins: 'Coins Earned',
+                playAgain: 'Play Again',
+                mainLobby: 'Main Lobby',
+                dailyModalTitle: '7-Day Daily Check-In Rewards',
+                dailyDesc: 'Log in every day for Coins, Chrono Gems, Free Shields, and a Mega VIP Reward on Day 7!',
+                claimReward: 'Claim Today’s Reward',
+                claimedToday: 'Claimed Today ✓',
+                dayLabel: 'Day',
+                vipModalTitle: 'VIP & Premium Royal Pass',
+                vipPerk1: '<strong>Royal Golden Prism Skin:</strong> Exclusive diamond aura & golden particle trails.',
+                vipPerk2: '<strong>Permanent 2x Score & Coins:</strong> Earn double points and coins on every run!',
+                vipPerk3: '<strong>Auto Starting Shield:</strong> Start every match with a protective dark-spike shield.',
+                vipPerk4: '<strong>Exclusive VIP Soundtrack:</strong> Unlocks "Golden Crown Symphony".',
+                vipMonthlyBadge: 'Monthly Pass',
+                vipMonthlyTitle: 'Monthly VIP',
+                vipMonthlyBonus: '+ 50 Instant Gems',
+                vipLifetimeBadge: '🔥 Best Value • Lifetime',
+                vipLifetimeTitle: 'Lifetime Premium',
+                vipLifetimeBonus: '+ 200 Gems + 5 Shields',
+                secureCheckoutNote: '🔒 Secure real-money checkout via official store',
+                checkoutTitle: 'Secure Store Checkout',
+                selectedPackageLabel: 'Selected Package:',
+                totalAmountLabel: 'Total Price:',
+                choosePayMethod: 'Select Payment Method:',
+                confirmPurchaseBtn: 'Complete Purchase',
+                processingPayment: '⏳ Processing Payment...',
+                paymentSuccessToast: '✅ Purchase Successful! Thank you!',
+                vipActiveText: '👑 VIP: ACTIVE (2x)',
+                vipInactiveText: '👑 VIP: Standard',
+                offersModalTitle: 'Limited-Time Special Offers',
+                offerEndsIn: '⏳ Offer expires in:',
+                musicModalTitle: 'Select Dynamic Soundtrack',
+                musicDesc: 'Tempo and intensity automatically evolve as your difficulty level increases!',
+                reasonSpike: 'A dark spike pierced your prism shield!',
+                reasonWrongColor: 'Shard color did not match the prism face!',
+                shieldSavedToast: '🛡️ Chrono Shield absorbed the impact!',
+                levelUpToast: '🚀 Level Up! Speed & wave patterns increased!',
+                notEnoughCurrency: 'Not enough Coins or Gems!',
+                vipUnlockedToast: '👑 Congrats! Royal VIP & Premium Activated!',
+                offerClaimedToast: '🎁 Bundle Purchased & Credited to Account!',
+                trackNames: ['Cosmic Pulse', 'Neon Rush', 'Zen Prism', '👑 Crown Symphony (VIP)'],
+                offer1Title: 'Silver Prism Pack ($0.99)',
+                offer1Desc: '1,200 Gold Coins + 80 Gems + 3 Shields',
+                offer2Title: 'Royal Gem Vault ($2.99)',
+                offer2Desc: '450 Chrono Gems + 3,500 Gold Coins + 5 Shields',
+                offer3Title: 'Ultimate Legend Bundle ($6.99)',
+                offer3Desc: 'Lifetime VIP + 1,000 Gems + 10,000 Coins',
+                offer4Title: 'Free Welcome Gift',
+                offer4Desc: '200 Coins + 15 Gems + 1 Free Shield'
+            },
+            fr: {
+                dir: 'ltr',
+                gameTitle: 'Chrono Prisme',
+                gameSubtitle: 'Faites pivoter le prisme de cristal pour absorber les éclats lumineux et éviter les pointes sombres !',
+                score: 'Score',
+                level: 'Niveau',
+                shieldActive: 'Bouclier Actif',
+                multiplier: 'Combo',
+                highScore: 'Record',
+                goldenTime: '⚡ Énergie Chrono Dorée',
+                nextLevel: '🚀 Niveau Suivant',
+                feverBanner: '✨ MODE CHRONO DORÉ ! ABSORBEZ TOUT ! ✨',
+                rotateLeft: 'Pivoter Gauche',
+                rotateRight: 'Pivoter Droite',
+                soundOn: 'Son',
+                dailyCheckin: 'Bonus Quotidien',
+                vipClub: 'Club VIP',
+                specialOffers: 'Offres Spéciales',
+                musicSelect: 'Musique',
+                rule1: '<strong>Associez les couleurs :</strong> Attrapez les éclats avec la face de même couleur.',
+                rule2: '<strong>Évitez l’ombre :</strong> Les pointes sombres brisent le prisme et accélèrent !',
+                rule3: '<strong>Temps Doré :</strong> Remplissez la jauge pour ralentir le temps et tout changer en or !',
+                playNow: 'Jouer Maintenant',
+                controlsHint: 'Contrôles : Glissez autour du prisme ou utilisez les flèches ◄ ►',
+                gameOverTitle: 'Partie Terminée !',
+                finalScore: 'Score Final',
+                levelReached: 'Niveau',
+                earnedCoins: 'Pièces Gagnées',
+                playAgain: 'Rejouer',
+                mainLobby: 'Menu Principal',
+                dailyModalTitle: 'Connexion Quotidienne (7 Jours)',
+                dailyDesc: 'Connectez-vous chaque jour pour gagner des pièces, gemmes, boucliers et un accès VIP au Jour 7 !',
+                claimReward: 'Réclamer la Récompense',
+                claimedToday: 'Réclamé Aujourd’hui ✓',
+                dayLabel: 'Jour',
+                vipModalTitle: 'Pass Royal VIP & Premium',
+                vipPerk1: '<strong>Apparence Prisme Royal Doré :</strong> Aura diamant et traînées dorées exclusives.',
+                vipPerk2: '<strong>Score & Pièces x2 :</strong> Doublez vos gains à chaque partie !',
+                vipPerk3: '<strong>Bouclier de Départ :</strong> Commencez chaque partie avec un bouclier protecteur.',
+                vipPerk4: '<strong>Musique VIP Exclusive :</strong> Débloque "Symphonie de la Couronne".',
+                vipMonthlyBadge: 'Pass Mensuel',
+                vipMonthlyTitle: 'VIP Mensuel',
+                vipMonthlyBonus: '+ 50 Gemmes Immédiates',
+                vipLifetimeBadge: '🔥 Meilleure Offre • À Vie',
+                vipLifetimeTitle: 'Premium À Vie',
+                vipLifetimeBonus: '+ 200 Gemmes + 5 Boucliers',
+                secureCheckoutNote: '🔒 Paiement sécurisé en argent réel via la boutique',
+                checkoutTitle: 'Paiement Sécurisé',
+                selectedPackageLabel: 'Pack sélectionné :',
+                totalAmountLabel: 'Montant total :',
+                choosePayMethod: 'Choisissez le mode de paiement :',
+                confirmPurchaseBtn: 'Confirmer le Paiement',
+                processingPayment: '⏳ Traitement du paiement...',
+                paymentSuccessToast: '✅ Achat réussi ! Merci beaucoup !',
+                vipActiveText: '👑 VIP : ACTIF (2x)',
+                vipInactiveText: '👑 VIP : Standard',
+                offersModalTitle: 'Offres Spéciales Limitées',
+                offerEndsIn: '⏳ Fin de l’offre dans :',
+                musicModalTitle: 'Choisir la Musique Dynamique',
+                musicDesc: 'Le tempo s’accélère automatiquement avec la difficulté du niveau !',
+                reasonSpike: 'Une pointe sombre a percé votre prisme !',
+                reasonWrongColor: 'La couleur ne correspondait pas au prisme !',
+                shieldSavedToast: '🛡️ Le bouclier Chrono vous a sauvé !',
+                levelUpToast: '🚀 Niveau Supérieur ! La vitesse augmente !',
+                notEnoughCurrency: 'Pièces ou gemmes insuffisantes !',
+                vipUnlockedToast: '👑 Félicitations ! Statut VIP & Premium activé !',
+                offerClaimedToast: '🎁 Pack acheté et ajouté à votre compte !',
+                trackNames: ['Pouls Cosmique', 'Ruée Néon', 'Prisme Zen', '👑 Symphonie Royale (VIP)'],
+                offer1Title: 'Pack Prisme Argent ($0.99)',
+                offer1Desc: '1 200 Pièces + 80 Gemmes + 3 Boucliers',
+                offer2Title: 'Coffre Royal de Gemmes ($2.99)',
+                offer2Desc: '450 Gemmes + 3 500 Pièces + 5 Boucliers',
+                offer3Title: 'Pack Légende Ultime ($6.99)',
+                offer3Desc: 'Statut VIP à Vie + 1 000 Gemmes + 10 000 Pièces',
+                offer4Title: 'Cadeau de Bienvenue Gratuit',
+                offer4Desc: '200 Pièces + 15 Gemmes + 1 Bouclier'
+            }
+        };
+
+        /**
+         * ============================================================================
+         * 2. إدارة بيانات اللاعب والحفظ الدائم (Player Profile & Economy Store)
+         * ============================================================================
+         */
+        class PlayerStore {
+            constructor() {
+                const saved = JSON.parse(localStorage.getItem('chrono_prism_profile_v2') || 'null');
+                this.data = saved || {
+                    lang: 'ar',
+                    coins: 300,
+                    gems: 40,
+                    shields: 1,
+                    isVIP: false,
+                    selectedTrack: 0,
+                    dailyStreak: 0, // 0..6
+                    lastClaimDate: '',
+                    claimedOffers: []
+                };
+            }
+
+            save() {
+                localStorage.setItem('chrono_prism_profile_v2', JSON.stringify(this.data));
+            }
+        }
+
+        const store = new PlayerStore();
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast-msg');
+            toast.textContent = msg;
+            toast.classList.add('show');
+            clearTimeout(toast._timer);
+            toast._timer = setTimeout(() => toast.classList.remove('show'), 2600);
+        }
+
+        function applyLanguage(lang) {
+            store.data.lang = lang;
+            store.save();
+            const dict = TRANSLATIONS[lang] || TRANSLATIONS.ar;
+            document.documentElement.lang = lang;
+            document.documentElement.dir = dict.dir;
+
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                if (dict[key]) {
+                    el.innerHTML = dict[key];
+                }
+            });
+
+            updateLobbyUI();
+        }
+
+        /**
+         * ============================================================================
+         * 3. محرك الصوت والموسيقى المتغيرة ديناميكياً (Dynamic Multi-Track Synth)
+         * ============================================================================
+         */
+        class SoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.isMuted = false;
+                this.bgmTimeout = null;
+                this.step = 0;
+                this.notes = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25];
+                // 4 مقطوعات موسيقية متغيرة (3 متاحة + 1 حصرية للـ VIP)
+                this.tracks = [
+                    {
+                        id: 0,
+                        vipOnly: false,
+                        wave: 'sine',
+                        baseTempo: 260,
+                        seq: [130.81, 130.81, 164.81, 196.00, 146.83, 146.83, 196.00, 220.00]
+                    },
+                    {
+                        id: 1,
+                        vipOnly: false,
+                        wave: 'triangle',
+                        baseTempo: 210,
+                        seq: [164.81, 196.00, 246.94, 293.66, 196.00, 246.94, 329.63, 392.00]
+                    },
+                    {
+                        id: 2,
+                        vipOnly: false,
+                        wave: 'sine',
+                        baseTempo: 320,
+                        seq: [220.00, 261.63, 329.63, 392.00, 293.66, 329.63, 392.00, 440.00]
+                    },
+                    {
+                        id: 3,
+                        vipOnly: true,
+                        wave: 'triangle',
+                        baseTempo: 225,
+                        seq: [261.63, 329.63, 392.00, 523.25, 293.66, 392.00, 493.88, 587.33]
+                    }
+                ];
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            toggleMute() {
+                this.isMuted = !this.isMuted;
+                if (this.isMuted) {
+                    this.stopBGM();
+                } else if (game && game.state === 'PLAYING') {
+                    this.startBGM();
+                }
+                return this.isMuted;
+            }
+
+            playCatch(combo) {
+                if (this.isMuted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                const noteIndex = Math.min(combo - 1, this.notes.length - 1);
+                const freq = this.notes[Math.max(0, noteIndex)] * (combo > 8 ? 1.5 : 1);
+
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(freq, now);
+                osc.frequency.exponentialRampToValueAtTime(freq * 1.25, now + 0.14);
+
+                gain.gain.setValueAtTime(0.22, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(now);
+                osc.stop(now + 0.18);
+            }
+
+            playOverdrive() {
+                if (this.isMuted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const freqs = [523.25, 659.25, 783.99, 1046.50];
+                freqs.forEach((f, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(f, now + idx * 0.06);
+                    gain.gain.setValueAtTime(0.2, now + idx * 0.06);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.06 + 0.4);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + idx * 0.06);
+                    osc.stop(now + idx * 0.06 + 0.4);
+                });
+            }
+
+            playShieldBlock() {
+                if (this.isMuted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(620, now);
+                osc.frequency.exponentialRampToValueAtTime(280, now + 0.25);
+                gain.gain.setValueAtTime(0.28, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.28);
+            }
+
+            playCrash() {
+                if (this.isMuted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(140, now);
+                osc.frequency.exponentialRampToValueAtTime(32, now + 0.45);
+
+                gain.gain.setValueAtTime(0.35, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(now);
+                osc.stop(now + 0.45);
+            }
+
+            // موسيقى متغيرة ديناميكياً تتسارع مع ارتفاع مستوى الصعوبة
+            startBGM() {
+                if (this.isMuted || !this.ctx) return;
+                this.stopBGM();
+
+                const playStep = () => {
+                    if (this.isMuted || !this.ctx || !game || game.state !== 'PLAYING') return;
+                    const track = this.tracks[store.data.selectedTrack] || this.tracks[0];
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+
+                    const freq = track.seq[this.step % track.seq.length];
+                    const levelPitchBoost = 1 + Math.min(0.25, (game.level - 1) * 0.025);
+                    osc.type = track.wave;
+                    osc.frequency.setValueAtTime(
+                        (game.isOverdrive ? freq * 1.5 : freq) * levelPitchBoost,
+                        now
+                    );
+
+                    gain.gain.setValueAtTime(0.075, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+
+                    osc.start(now);
+                    osc.stop(now + 0.23);
+                    this.step++;
+
+                    // يتسارع إيقاع الموسيقى مع ارتفاع المستوى
+                    const dynamicDelay = Math.max(135, track.baseTempo - (game.level - 1) * 12);
+                    this.bgmTimeout = setTimeout(playStep, dynamicDelay);
+                };
+
+                playStep();
+            }
+
+            stopBGM() {
+                if (this.bgmTimeout) {
+                    clearTimeout(this.bgmTimeout);
+                    this.bgmTimeout = null;
+                }
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 4. الخلفية الرئيسية التفاعلية للوبي (Animated Cosmic Prism Lobby Background)
+         * ============================================================================
+         */
+        class LobbyBackground {
+            constructor() {
+                this.canvas = document.getElementById('lobbyBgCanvas');
+                this.ctx = this.canvas.getContext('2d');
+                this.orbs = [];
+                this.angle = 0;
+                this.resize();
+                window.addEventListener('resize', () => this.resize());
+
+                const colors = ['#4ea8de', '#ff6b9d', '#64dfdf', '#ffd166'];
+                for (let i = 0; i < 28; i++) {
+                    this.orbs.push({
+                        x: Math.random() * this.width,
+                        y: Math.random() * this.height,
+                        r: 3 + Math.random() * 7,
+                        vx: (Math.random() - 0.5) * 0.6,
+                        vy: -0.2 - Math.random() * 0.6,
+                        color: colors[i % colors.length],
+                        alpha: 0.25 + Math.random() * 0.55
+                    });
+                }
+            }
+
+            resize() {
+                this.width = window.innerWidth;
+                this.height = window.innerHeight;
+                this.canvas.width = this.width;
+                this.canvas.height = this.height;
+            }
+
+            draw() {
+                const startScreen = document.getElementById('start-screen');
+                if (startScreen.classList.contains('hidden')) {
+                    this.ctx.clearRect(0, 0, this.width, this.height);
+                    return;
+                }
+
+                const ctx = this.ctx;
+                ctx.clearRect(0, 0, this.width, this.height);
+                this.angle += 0.006;
+
+                // رسم منشور هندسي عملاق يدور بهدوء في الخلفية
+                ctx.save();
+                ctx.translate(this.width / 2, this.height / 2);
+                ctx.rotate(this.angle);
+                const maxR = Math.min(this.width, this.height) * 0.36;
+
+                for (let ring = 0; ring < 3; ring++) {
+                    const r = maxR * (0.55 + ring * 0.25);
+                    ctx.beginPath();
+                    const sides = 6;
+                    for (let i = 0; i <= sides; i++) {
+                        const a = (i * Math.PI * 2) / sides + (ring % 2 === 0 ? this.angle : -this.angle * 1.5);
+                        const px = Math.cos(a) * r;
+                        const py = Math.sin(a) * r;
+                        if (i === 0) ctx.moveTo(px, py);
+                        else ctx.lineTo(px, py);
+                    }
+                    ctx.strokeStyle = store.data.isVIP
+                        ? `rgba(255, 209, 102, ${0.14 - ring * 0.03})`
+                        : `rgba(100, 223, 223, ${0.13 - ring * 0.03})`;
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                }
+                ctx.restore();
+
+                // رسم شظايا الضوء المتصاعدة
+                this.orbs.forEach(o => {
+                    o.x += o.vx;
+                    o.y += o.vy;
+                    if (o.y < -20) {
+                        o.y = this.height + 20;
+                        o.x = Math.random() * this.width;
+                    }
+                    if (o.x < -20) o.x = this.width + 20;
+                    if (o.x > this.width + 20) o.x = -20;
+
+                    ctx.save();
+                    ctx.globalAlpha = o.alpha;
+                    ctx.fillStyle = store.data.isVIP ? '#ffd166' : o.color;
+                    ctx.shadowColor = o.color;
+                    ctx.shadowBlur = 12;
+                    ctx.beginPath();
+                    ctx.moveTo(o.x, o.y - o.r);
+                    ctx.lineTo(o.x + o.r * 0.7, o.y);
+                    ctx.lineTo(o.x, o.y + o.r);
+                    ctx.lineTo(o.x - o.r * 0.7, o.y);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.restore();
+                });
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 5. إعدادات اللعبة والألوان (Game Constants & Palette)
+         * ============================================================================
+         */
+        const PRISM_COLORS = [
+            { name: 'cyan', hex: '#4ea8de', glow: 'rgba(78, 168, 222, 0.7)' },
+            { name: 'pink', hex: '#ff6b9d', glow: 'rgba(255, 107, 157, 0.7)' },
+            { name: 'mint', hex: '#64dfdf', glow: 'rgba(100, 223, 223, 0.7)' },
+            { name: 'gold', hex: '#ffd166', glow: 'rgba(255, 209, 102, 0.7)' }
+        ];
+
+        const SPIKE_COLOR = { name: 'spike', hex: '#ff2a5f', glow: 'rgba(255, 42, 95, 0.85)' };
+
+        /**
+         * ============================================================================
+         * 6. فئة اللعبة الرئيسية مع نظام الصعوبة المتدرج ومزايا VIP
+         * ============================================================================
+         */
+        class ChronoPrismGame {
+            constructor() {
+                this.canvas = document.getElementById('gameCanvas');
+                this.ctx = this.canvas.getContext('2d');
+                this.sound = new SoundEngine();
+                this.lobbyBg = new LobbyBackground();
+
+                // عناصر الواجهة
+                this.scoreEl = document.getElementById('score-display');
+                this.highScoreEl = document.getElementById('highscore-display');
+                this.levelEl = document.getElementById('level-display');
+                this.comboEl = document.getElementById('combo-badge');
+                this.overdriveFillEl = document.getElementById('overdrive-fill');
+                this.overdrivePercentEl = document.getElementById('overdrive-percent');
+                this.levelFillEl = document.getElementById('level-fill');
+                this.levelPercentEl = document.getElementById('level-percent');
+                this.shieldBadgeEl = document.getElementById('hud-shield-badge');
+                this.feverBanner = document.getElementById('fever-banner');
+                this.ambientBg = document.getElementById('ambient-bg');
+
+                // حالة اللعبة
+                this.state = 'MENU';
+                this.score = 0;
+                this.highScore = parseInt(localStorage.getItem('chrono_prism_highscore') || '0', 10);
+                this.highScoreEl.textContent = this.highScore;
+                this.combo = 1;
+
+                // نظام المستوى والصعوبة المتدرجة
+                this.level = 1;
+                this.levelProgress = 0; // 0 to 100
+                this.hasActiveShield = false;
+
+                // طاقة الزمن (Overdrive)
+                this.overdriveMeter = 0;
+                this.isOverdrive = false;
+                this.overdriveTimer = 0;
+
+                // خصائص المنشور المركزي
+                this.prismAngle = 0;
+                this.targetPrismAngle = 0;
+                this.prismRadius = 56;
+                this.pulseScale = 1;
+
+                // الكائنات النشطة
+                this.shards = [];
+                this.particles = [];
+                this.floatingTexts = [];
+                this.shockwaves = [];
+
+                // التوقيت والتوليد
+                this.lastTime = 0;
+                this.spawnTimer = 0;
+                this.shakeIntensity = 0;
+
+                // التحكم
+                this.isDragging = false;
+                this.lastPointerAngle = 0;
+                this.keys = { left: false, right: false };
+
+                this.resize();
+                this.bindEvents();
+            }
+
+            resize() {
+                const container = document.getElementById('canvas-container');
+                const size = Math.min(container.clientWidth, container.clientHeight);
+                const dpr = window.devicePixelRatio || 1;
+
+                this.canvas.style.width = `${size}px`;
+                this.canvas.style.height = `${size}px`;
+                this.canvas.width = size * dpr;
+                this.canvas.height = size * dpr;
+
+                this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                this.width = size;
+                this.height = size;
+                this.centerX = size / 2;
+                this.centerY = size / 2;
+                this.prismRadius = Math.max(46, size * 0.11);
+            }
+
+            bindEvents() {
+                window.addEventListener('resize', () => this.resize());
+
+                document.getElementById('start-btn').addEventListener('click', () => this.startGame());
+                document.getElementById('restart-btn').addEventListener('click', () => this.startGame());
+
+                const returnToLobby = () => {
+                    this.state = 'MENU';
+                    this.sound.stopBGM();
+                    document.getElementById('gameover-screen').classList.add('hidden');
+                    document.getElementById('start-screen').classList.remove('hidden');
+                    updateLobbyUI();
+                };
+
+                document.getElementById('back-lobby-btn').addEventListener('click', returnToLobby);
+                document.getElementById('btn-home-hud').addEventListener('click', returnToLobby);
+
+                const muteBtn = document.getElementById('btn-mute');
+                muteBtn.addEventListener('click', () => {
+                    this.sound.init();
+                    const muted = this.sound.toggleMute();
+                    const dict = TRANSLATIONS[store.data.lang];
+                    muteBtn.innerHTML = muted ? `🔇 ${dict.soundOn}` : `🔊 ${dict.soundOn}`;
+                });
+
+                document.getElementById('btn-music-hud').addEventListener('click', () => {
+                    openMusicModal();
+                });
+
+                document.getElementById('btn-rotate-left').addEventListener('click', () => {
+                    this.targetPrismAngle -= Math.PI / 2;
+                });
+                document.getElementById('btn-rotate-right').addEventListener('click', () => {
+                    this.targetPrismAngle += Math.PI / 2;
+                });
+
+                window.addEventListener('keydown', (e) => {
+                    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') this.keys.left = true;
+                    else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') this.keys.right = true;
+                });
+                window.addEventListener('keyup', (e) => {
+                    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') this.keys.left = false;
+                    else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') this.keys.right = false;
+                });
+
+                const getPointerAngle = (clientX, clientY) => {
+                    const rect = this.canvas.getBoundingClientRect();
+                    const x = clientX - rect.left - this.centerX;
+                    const y = clientY - rect.top - this.centerY;
+                    return Math.atan2(y, x);
+                };
+
+                const onPointerDown = (e) => {
+                    if (this.state !== 'PLAYING') return;
+                    this.isDragging = true;
+                    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+                    this.lastPointerAngle = getPointerAngle(clientX, clientY);
+                };
+
+                const onPointerMove = (e) => {
+                    if (!this.isDragging || this.state !== 'PLAYING') return;
+                    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+                    const currentAngle = getPointerAngle(clientX, clientY);
+                    let delta = currentAngle - this.lastPointerAngle;
+
+                    if (delta > Math.PI) delta -= Math.PI * 2;
+                    if (delta < -Math.PI) delta += Math.PI * 2;
+
+                    this.targetPrismAngle += delta;
+                    this.lastPointerAngle = currentAngle;
+                };
+
+                const onPointerUp = () => {
+                    this.isDragging = false;
+                };
+
+                this.canvas.addEventListener('mousedown', onPointerDown);
+                window.addEventListener('mousemove', onPointerMove);
+                window.addEventListener('mouseup', onPointerUp);
+
+                this.canvas.addEventListener('touchstart', onPointerDown, { passive: true });
+                window.addEventListener('touchmove', onPointerMove, { passive: true });
+                window.addEventListener('touchend', onPointerUp);
+            }
+
+            startGame() {
+                this.sound.init();
+                this.state = 'PLAYING';
+                this.score = 0;
+                this.combo = 1;
+                this.level = 1;
+                this.levelProgress = 0;
+                this.overdriveMeter = 0;
+                this.isOverdrive = false;
+                this.overdriveTimer = 0;
+                this.prismAngle = -Math.PI / 4;
+                this.targetPrismAngle = -Math.PI / 4;
+
+                // تفعيل درع البداية إذا كان اللاعب VIP أو لديه دروع في المخزون
+                if (store.data.isVIP) {
+                    this.hasActiveShield = true;
+                } else if (store.data.shields > 0) {
+                    store.data.shields--;
+                    store.save();
+                    this.hasActiveShield = true;
+                } else {
+                    this.hasActiveShield = false;
+                }
+
+                this.shards = [];
+                this.particles = [];
+                this.floatingTexts = [];
+                this.shockwaves = [];
+
+                this.spawnTimer = 0.3;
+                this.shakeIntensity = 0;
+
+                this.updateHUD();
+                this.ambientBg.className = 'ambient-bg';
+                this.feverBanner.classList.remove('active');
+
+                document.getElementById('start-screen').classList.add('hidden');
+                document.getElementById('gameover-screen').classList.add('hidden');
+
+                this.sound.startBGM();
+            }
+
+            triggerOverdrive() {
+                this.isOverdrive = true;
+                this.overdriveTimer = store.data.isVIP ? 8.0 : 6.5;
+                this.sound.playOverdrive();
+                this.ambientBg.classList.add('overdrive');
+                this.feverBanner.classList.add('active');
+                this.shockwaves.push({
+                    x: this.centerX,
+                    y: this.centerY,
+                    radius: this.prismRadius,
+                    maxRadius: this.width * 0.6,
+                    color: '#ffd166',
+                    alpha: 1
+                });
+            }
+
+            endOverdrive() {
+                this.isOverdrive = false;
+                this.overdriveMeter = 0;
+                this.ambientBg.classList.remove('overdrive');
+                this.feverBanner.classList.remove('active');
+            }
+
+            advanceLevel() {
+                this.level++;
+                this.levelProgress = 0;
+                const dict = TRANSLATIONS[store.data.lang];
+                showToast(dict.levelUpToast);
+
+                // تغيير لون الخلفية تدريجياً مع المستويات الأعلى
+                if (this.level >= 6) {
+                    this.ambientBg.className = 'ambient-bg tier-3';
+                } else if (this.level >= 3) {
+                    this.ambientBg.className = 'ambient-bg tier-2';
+                }
+
+                this.shockwaves.push({
+                    x: this.centerX,
+                    y: this.centerY,
+                    radius: this.prismRadius,
+                    maxRadius: this.width * 0.55,
+                    color: '#64dfdf',
+                    alpha: 0.9
+                });
+            }
+
+            gameOver(reasonKey) {
+                const dict = TRANSLATIONS[store.data.lang];
+                this.state = 'GAMEOVER';
+                this.sound.stopBGM();
+                this.sound.playCrash();
+                this.shakeIntensity = 18;
+
+                this.spawnParticles(this.centerX, this.centerY, '#ff2a5f', 45);
+                this.spawnParticles(this.centerX, this.centerY, '#64dfdf', 30);
+
+                if (this.score > this.highScore) {
+                    this.highScore = this.score;
+                    localStorage.setItem('chrono_prism_highscore', this.highScore.toString());
+                    this.highScoreEl.textContent = this.highScore;
+                }
+
+                // احتساب العملات المكتسبة (مضاعفة 2x لأعضاء VIP)
+                const baseCoins = Math.max(5, Math.floor(this.score / 15));
+                const earnedCoins = store.data.isVIP ? baseCoins * 2 : baseCoins;
+                store.data.coins += earnedCoins;
+                store.save();
+
+                document.getElementById('gameover-reason').textContent = dict[reasonKey] || reasonKey;
+                document.getElementById('final-score').textContent = this.score;
+                document.getElementById('final-level').textContent = this.level;
+                document.getElementById('final-coins').textContent = `+${earnedCoins}`;
+
+                setTimeout(() => {
+                    document.getElementById('gameover-screen').classList.remove('hidden');
+                }, 550);
+            }
+
+            updateHUD() {
+                this.scoreEl.textContent = this.score;
+                this.levelEl.textContent = this.level;
+                this.comboEl.textContent = store.data.isVIP ? `x${this.combo} (2x VIP)` : `x${this.combo}`;
+                this.comboEl.style.transform = 'scale(1.22)';
+                setTimeout(() => {
+                    this.comboEl.style.transform = 'scale(1)';
+                }, 120);
+
+                if (this.hasActiveShield) {
+                    this.shieldBadgeEl.classList.add('active');
+                } else {
+                    this.shieldBadgeEl.classList.remove('active');
+                }
+
+                const pct = Math.round(this.overdriveMeter);
+                this.overdriveFillEl.style.width = `${pct}%`;
+                this.overdrivePercentEl.textContent = `${pct}%`;
+
+                const lvlPct = Math.round(this.levelProgress);
+                this.levelFillEl.style.width = `${lvlPct}%`;
+                this.levelPercentEl.textContent = `${lvlPct}%`;
+            }
+
+            spawnShard() {
+                const angle = Math.random() * Math.PI * 2;
+                const spawnDist = (this.width / 2) + 30;
+
+                // تزداد نسبة الأشواك مع ارتفاع المستوى (من 18% إلى 36%)
+                const spikeChance = Math.min(0.36, 0.16 + (this.level - 1) * 0.03);
+                const isSpike = !this.isOverdrive && (this.score >= 20 || this.level > 1) && Math.random() < spikeChance;
+                const colorObj = isSpike
+                    ? SPIKE_COLOR
+                    : PRISM_COLORS[Math.floor(Math.random() * PRISM_COLORS.length)];
+
+                // تزداد سرعة الشظايا بوضوح مع ارتفاع مستوى الصعوبة
+                const levelSpeedBonus = (this.level - 1) * 22;
+                const baseSpeed = Math.min(340, 118 + levelSpeedBonus + this.score * 0.18);
+                const speed = this.isOverdrive ? baseSpeed * 0.65 : baseSpeed;
+
+                this.shards.push({
+                    angle: angle,
+                    dist: spawnDist,
+                    speed: speed,
+                    radius: isSpike ? 14 : 13,
+                    isSpike: isSpike,
+                    color: colorObj,
+                    trail: []
+                });
+
+                // في المستويات الأعلى (المستوى 3+) تظهر أحياناً موجة مزدوجة متناغمة!
+                if (this.level >= 3 && !isSpike && Math.random() < 0.28) {
+                    const twinAngle = angle + Math.PI / 2;
+                    const nextColorIdx = (PRISM_COLORS.findIndex(c => c.name === colorObj.name) + 1) % 4;
+                    this.shards.push({
+                        angle: twinAngle,
+                        dist: spawnDist + 65,
+                        speed: speed,
+                        radius: 13,
+                        isSpike: false,
+                        color: PRISM_COLORS[nextColorIdx],
+                        trail: []
+                    });
+                }
+            }
+
+            spawnParticles(x, y, color, count = 16) {
+                for (let i = 0; i < count; i++) {
+                    const a = Math.random() * Math.PI * 2;
+                    const spd = 60 + Math.random() * 220;
+                    this.particles.push({
+                        x: x,
+                        y: y,
+                        vx: Math.cos(a) * spd,
+                        vy: Math.sin(a) * spd,
+                        size: 2.5 + Math.random() * 4.5,
+                        color: color,
+                        alpha: 1,
+                        decay: 1.4 + Math.random() * 1.2
+                    });
+                }
+            }
+
+            addFloatingText(x, y, text, color) {
+                this.floatingTexts.push({
+                    x: x,
+                    y: y,
+                    text: text,
+                    color: color,
+                    alpha: 1,
+                    vy: -45
+                });
+            }
+
+            getMatchingPrismColorIndex(incomingAngle) {
+                const normalize = (a) => ((a % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+                const relAngle = normalize(incomingAngle - this.prismAngle);
+                const sector = Math.floor(relAngle / (Math.PI / 2));
+                return sector % 4;
+            }
+
+            update(dt) {
+                // رسم خلفية اللوبي المتحركة عندما تكون شاشة البداية ظاهرة
+                this.lobbyBg.draw();
+
+                if (this.shakeIntensity > 0) {
+                    this.shakeIntensity = Math.max(0, this.shakeIntensity - dt * 45);
+                }
+
+                this.pulseScale += (1 - this.pulseScale) * Math.min(1, dt * 12);
+                this.updateEffects(dt);
+
+                if (this.state !== 'PLAYING') return;
+
+                const rotSpeed = 5.0;
+                if (this.keys.left) this.targetPrismAngle -= rotSpeed * dt;
+                if (this.keys.right) this.targetPrismAngle += rotSpeed * dt;
+
+                this.prismAngle += (this.targetPrismAngle - this.prismAngle) * Math.min(1, dt * 18);
+
+                if (this.isOverdrive) {
+                    this.overdriveTimer -= dt;
+                    const maxDur = store.data.isVIP ? 8.0 : 6.5;
+                    this.overdriveMeter = Math.max(0, (this.overdriveTimer / maxDur) * 100);
+                    this.updateHUD();
+                    if (this.overdriveTimer <= 0) {
+                        this.endOverdrive();
+                    }
+                }
+
+                // تقليص الفاصل الزمني بين الشظايا مع تقدم المستوى
+                this.spawnTimer -= dt;
+                if (this.spawnTimer <= 0) {
+                    this.spawnShard();
+                    const dynamicInterval = Math.max(0.48, 1.32 - (this.level - 1) * 0.11);
+                    this.spawnTimer = this.isOverdrive ? dynamicInterval * 0.72 : dynamicInterval;
+                }
+
+                const vipMult = store.data.isVIP ? 2 : 1;
+
+                for (let i = this.shards.length - 1; i >= 0; i--) {
+                    const s = this.shards[i];
+                    s.dist -= s.speed * dt;
+
+                    const sx = this.centerX + Math.cos(s.angle) * s.dist;
+                    const sy = this.centerY + Math.sin(s.angle) * s.dist;
+
+                    s.trail.push({ x: sx, y: sy });
+                    if (s.trail.length > 8) s.trail.shift();
+
+                    const hitDist = this.prismRadius + s.radius - 4;
+
+                    if (s.dist <= hitDist) {
+                        if (this.isOverdrive) {
+                            const pts = 20 * this.combo * vipMult;
+                            this.score += pts;
+                            this.combo++;
+                            this.pulseScale = 1.18;
+                            this.sound.playCatch(this.combo);
+                            this.spawnParticles(sx, sy, '#ffd166', 18);
+                            this.addFloatingText(sx, sy, `+${pts}`, '#ffd166');
+                            this.shards.splice(i, 1);
+
+                            this.levelProgress += Math.max(4, 14 - this.level);
+                            if (this.levelProgress >= 100) this.advanceLevel();
+                            this.updateHUD();
+                            continue;
+                        }
+
+                        if (s.isSpike) {
+                            if (this.hasActiveShield) {
+                                // درع الحماية يصد الضربة وينقذ اللاعب!
+                                this.hasActiveShield = false;
+                                this.sound.playShieldBlock();
+                                this.shakeIntensity = 12;
+                                this.spawnParticles(sx, sy, '#4ea8de', 28);
+                                this.shockwaves.push({
+                                    x: this.centerX,
+                                    y: this.centerY,
+                                    radius: this.prismRadius,
+                                    maxRadius: this.prismRadius * 2.4,
+                                    color: '#4ea8de',
+                                    alpha: 1
+                                });
+                                showToast(TRANSLATIONS[store.data.lang].shieldSavedToast);
+                                this.shards.splice(i, 1);
+                                this.updateHUD();
+                                continue;
+                            }
+                            this.gameOver('reasonSpike');
+                            return;
+                        }
+
+                        const faceIndex = this.getMatchingPrismColorIndex(s.angle);
+                        const faceColor = PRISM_COLORS[faceIndex];
+
+                        if (faceColor.name === s.color.name) {
+                            const pts = 10 * this.combo * vipMult;
+                            this.score += pts;
+                            this.combo++;
+                            this.pulseScale = 1.16;
+                            this.sound.playCatch(this.combo);
+                            this.spawnParticles(sx, sy, s.color.hex, 20);
+                            this.addFloatingText(sx, sy, `+${pts}`, s.color.hex);
+
+                            this.shockwaves.push({
+                                x: sx,
+                                y: sy,
+                                radius: 8,
+                                maxRadius: 55,
+                                color: s.color.hex,
+                                alpha: 0.8
+                            });
+
+                            this.overdriveMeter = Math.min(100, this.overdriveMeter + 12);
+                            if (this.overdriveMeter >= 100 && !this.isOverdrive) {
+                                this.triggerOverdrive();
+                            }
+
+                            // زيادة شريط تقدم المستوى
+                            this.levelProgress += Math.max(5, 16 - this.level);
+                            if (this.levelProgress >= 100) {
+                                this.advanceLevel();
+                            }
+
+                            this.updateHUD();
+                            this.shards.splice(i, 1);
+                        } else {
+                            if (this.hasActiveShield) {
+                                this.hasActiveShield = false;
+                                this.sound.playShieldBlock();
+                                this.shakeIntensity = 12;
+                                this.spawnParticles(sx, sy, '#4ea8de', 28);
+                                showToast(TRANSLATIONS[store.data.lang].shieldSavedToast);
+                                this.shards.splice(i, 1);
+                                this.updateHUD();
+                                continue;
+                            }
+                            this.gameOver('reasonWrongColor');
+                            return;
+                        }
+                    }
+                }
+            }
+
+            updateEffects(dt) {
+                for (let i = this.particles.length - 1; i >= 0; i--) {
+                    const p = this.particles[i];
+                    p.x += p.vx * dt;
+                    p.y += p.vy * dt;
+                    p.vx *= 0.94;
+                    p.vy *= 0.94;
+                    p.alpha -= p.decay * dt;
+                    if (p.alpha <= 0) this.particles.splice(i, 1);
+                }
+
+                for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
+                    const t = this.floatingTexts[i];
+                    t.y += t.vy * dt;
+                    t.alpha -= 1.2 * dt;
+                    if (t.alpha <= 0) this.floatingTexts.splice(i, 1);
+                }
+
+                for (let i = this.shockwaves.length - 1; i >= 0; i--) {
+                    const sw = this.shockwaves[i];
+                    sw.radius += (sw.maxRadius - sw.radius) * Math.min(1, dt * 8);
+                    sw.alpha -= 1.8 * dt;
+                    if (sw.alpha <= 0) this.shockwaves.splice(i, 1);
+                }
+            }
+
+            draw() {
+                const ctx = this.ctx;
+                ctx.clearRect(0, 0, this.width, this.height);
+
+                ctx.save();
+                if (this.shakeIntensity > 0) {
+                    const dx = (Math.random() - 0.5) * this.shakeIntensity;
+                    const dy = (Math.random() - 0.5) * this.shakeIntensity;
+                    ctx.translate(dx, dy);
+                }
+
+                this.drawRadarRings(ctx);
+
+                this.shockwaves.forEach(sw => {
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.arc(sw.x, sw.y, sw.radius, 0, Math.PI * 2);
+                    ctx.strokeStyle = sw.color;
+                    ctx.globalAlpha = Math.max(0, sw.alpha);
+                    ctx.lineWidth = 3;
+                    ctx.stroke();
+                    ctx.restore();
+                });
+
+                this.shards.forEach(s => this.drawShard(ctx, s));
+
+                if (this.state !== 'GAMEOVER') {
+                    this.drawPrism(ctx);
+                }
+
+                this.particles.forEach(p => {
+                    ctx.save();
+                    ctx.globalAlpha = Math.max(0, p.alpha);
+                    ctx.fillStyle = p.color;
+                    ctx.shadowColor = p.color;
+                    ctx.shadowBlur = 10;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                });
+
+                this.floatingTexts.forEach(t => {
+                    ctx.save();
+                    ctx.globalAlpha = Math.max(0, t.alpha);
+                    ctx.fillStyle = t.color;
+                    ctx.font = '900 18px Cairo, Outfit, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.shadowColor = 'rgba(0,0,0,0.6)';
+                    ctx.shadowBlur = 6;
+                    ctx.fillText(t.text, t.x, t.y);
+                    ctx.restore();
+                });
+
+                ctx.restore();
+            }
+
+            drawRadarRings(ctx) {
+                const rings = [0.24, 0.36, 0.48];
+                rings.forEach(ratio => {
+                    ctx.beginPath();
+                    ctx.arc(this.centerX, this.centerY, this.width * ratio, 0, Math.PI * 2);
+                    ctx.strokeStyle = this.isOverdrive
+                        ? 'rgba(255, 209, 102, 0.14)'
+                        : store.data.isVIP
+                            ? 'rgba(255, 209, 102, 0.08)'
+                            : 'rgba(255, 255, 255, 0.05)';
+                    ctx.lineWidth = 1.5;
+                    ctx.stroke();
+                });
+            }
+
+            drawPrism(ctx) {
+                ctx.save();
+                ctx.translate(this.centerX, this.centerY);
+                ctx.scale(this.pulseScale, this.pulseScale);
+
+                // هالة درع الحماية النشط حول المنشور
+                if (this.hasActiveShield) {
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.arc(0, 0, this.prismRadius + 12, 0, Math.PI * 2);
+                    ctx.strokeStyle = 'rgba(78, 168, 222, 0.85)';
+                    ctx.lineWidth = 3;
+                    ctx.setLineDash([10, 6]);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                // هالة VIP الملكية الذهبية
+                if (store.data.isVIP) {
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.arc(0, 0, this.prismRadius + 6, 0, Math.PI * 2);
+                    ctx.strokeStyle = 'rgba(255, 209, 102, 0.65)';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                ctx.rotate(this.prismAngle);
+
+                const r = this.prismRadius;
+                const innerR = r * 0.55;
+
+                for (let i = 0; i < 4; i++) {
+                    const startA = i * (Math.PI / 2);
+                    const endA = startA + (Math.PI / 2);
+                    const colorObj = this.isOverdrive
+                        ? { hex: '#ffd166', glow: 'rgba(255, 209, 102, 0.9)' }
+                        : PRISM_COLORS[i];
+
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.arc(0, 0, r, startA + 0.06, endA - 0.06);
+                    ctx.arc(0, 0, innerR, endA - 0.06, startA + 0.06, true);
+                    ctx.closePath();
+
+                    ctx.fillStyle = colorObj.hex;
+                    ctx.shadowColor = colorObj.glow;
+                    ctx.shadowBlur = store.data.isVIP ? 24 : 18;
+                    ctx.fill();
+                    ctx.restore();
+                }
+
+                // قلب المنشور البلوري (يتحول لتاج ذهبي متوهج لأعضاء VIP)
+                ctx.beginPath();
+                ctx.arc(0, 0, innerR * 0.72, 0, Math.PI * 2);
+                ctx.fillStyle = this.isOverdrive ? '#fff3b0' : store.data.isVIP ? '#2b1e08' : '#1a1829';
+                ctx.fill();
+                ctx.lineWidth = 2.5;
+                ctx.strokeStyle = (this.isOverdrive || store.data.isVIP) ? '#ffd166' : 'rgba(255,255,255,0.25)';
+                ctx.stroke();
+
+                if (store.data.isVIP) {
+                    ctx.rotate(-this.prismAngle);
+                    ctx.font = '18px sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText('👑', 0, 1);
+                }
+
+                ctx.restore();
+            }
+
+            drawShard(ctx, s) {
+                const x = this.centerX + Math.cos(s.angle) * s.dist;
+                const y = this.centerY + Math.sin(s.angle) * s.dist;
+
+                if (s.trail.length > 1) {
+                    for (let i = 0; i < s.trail.length - 1; i++) {
+                        const pt = s.trail[i];
+                        const ratio = i / s.trail.length;
+                        ctx.beginPath();
+                        ctx.arc(pt.x, pt.y, s.radius * ratio * 0.75, 0, Math.PI * 2);
+                        ctx.fillStyle = this.isOverdrive ? '#ffd166' : s.color.hex;
+                        ctx.globalAlpha = ratio * 0.35;
+                        ctx.fill();
+                    }
+                    ctx.globalAlpha = 1;
+                }
+
+                ctx.save();
+                ctx.translate(x, y);
+                ctx.rotate(s.angle);
+
+                const activeHex = this.isOverdrive ? '#ffd166' : s.color.hex;
+                const activeGlow = this.isOverdrive ? 'rgba(255, 209, 102, 0.9)' : s.color.glow;
+
+                ctx.fillStyle = activeHex;
+                ctx.shadowColor = activeGlow;
+                ctx.shadowBlur = 15;
+
+                if (s.isSpike && !this.isOverdrive) {
+                    ctx.beginPath();
+                    const spikes = 6;
+                    for (let i = 0; i < spikes * 2; i++) {
+                        const rad = i % 2 === 0 ? s.radius + 4 : s.radius * 0.45;
+                        const a = (i * Math.PI) / spikes;
+                        if (i === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+                        else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+                    }
+                    ctx.closePath();
+                    ctx.fill();
+                } else {
+                    ctx.beginPath();
+                    ctx.moveTo(-s.radius * 1.2, 0);
+                    ctx.lineTo(0, -s.radius * 0.85);
+                    ctx.lineTo(s.radius * 1.2, 0);
+                    ctx.lineTo(0, s.radius * 0.85);
+                    ctx.closePath();
+                    ctx.fill();
+
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+                    ctx.beginPath();
+                    ctx.arc(0, 0, s.radius * 0.35, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                ctx.restore();
+            }
+
+            loop(timestamp) {
+                if (!this.lastTime) this.lastTime = timestamp;
+                const dt = Math.min(0.05, (timestamp - this.lastTime) / 1000);
+                this.lastTime = timestamp;
+
+                this.update(dt);
+                this.draw();
+
+                requestAnimationFrame((t) => this.loop(t));
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 7. منطق النوافذ المنبثقة: التسجيل اليومي، VIP، العروض الخاصة، والموسيقى
+         * ============================================================================
+         */
+        const DAILY_REWARDS = [
+            { day: 1, icon: '🪙', label: '+150', coins: 150, gems: 0, shields: 0 },
+            { day: 2, icon: '💎', label: '+20', coins: 0, gems: 20, shields: 0 },
+            { day: 3, icon: '🛡️', label: '+2', coins: 100, gems: 0, shields: 2 },
+            { day: 4, icon: '🪙', label: '+400', coins: 400, gems: 0, shields: 0 },
+            { day: 5, icon: '💎', label: '+45', coins: 0, gems: 45, shields: 0 },
+            { day: 6, icon: '🛡️', label: '+3', coins: 250, gems: 15, shields: 3 },
+            { day: 7, icon: '👑', label: 'VIP + 100💎', coins: 500, gems: 100, shields: 3, grantVIP: true }
+        ];
+
+        function getTodayString() {
+            return new Date().toISOString().split('T')[0];
+        }
+
+        function updateLobbyUI() {
+            const dict = TRANSLATIONS[store.data.lang] || TRANSLATIONS.ar;
+            document.getElementById('lobby-coins').textContent = store.data.coins;
+            document.getElementById('lobby-gems').textContent = store.data.gems;
+            document.getElementById('lobby-shields').textContent = store.data.shields;
+
+            const vipBadge = document.getElementById('lobby-vip-badge');
+            if (store.data.isVIP) {
+                vipBadge.classList.add('active');
+                vipBadge.textContent = dict.vipActiveText;
+            } else {
+                vipBadge.classList.remove('active');
+                vipBadge.textContent = dict.vipInactiveText;
+            }
+
+            const trackName = dict.trackNames[store.data.selectedTrack] || dict.trackNames[0];
+            document.getElementById('hud-track-name').textContent = trackName;
+
+            // إظهار نقطة التنبيه للتسجيل اليومي إذا لم يستلم مكافأة اليوم بعد
+            const canClaim = store.data.lastClaimDate !== getTodayString();
+            document.getElementById('daily-notif-dot').style.display = canClaim ? 'block' : 'none';
+        }
+
+        function renderDailyModal() {
+            const dict = TRANSLATIONS[store.data.lang];
+            const grid = document.getElementById('daily-grid');
+            grid.innerHTML = '';
+            const today = getTodayString();
+            const canClaim = store.data.lastClaimDate !== today;
+            const currentIdx = store.data.dailyStreak % 7;
+
+            DAILY_REWARDS.forEach((item, idx) => {
+                const card = document.createElement('div');
+                card.className = `day-card ${item.day === 7 ? 'day-7' : ''}`;
+
+                if (idx < currentIdx) {
+                    card.classList.add('claimed');
+                } else if (idx === currentIdx && canClaim) {
+                    card.classList.add('active-day');
+                }
+
+                card.innerHTML = `
+                    <span style="font-size:0.75rem; color:var(--text-muted); font-weight:800;">${dict.dayLabel} ${item.day}</span>
+                    <span style="font-size:1.55rem;">${item.icon}</span>
+                    <span style="font-size:0.82rem; font-weight:900; color:var(--neon-gold);">${item.label}</span>
+                `;
+                grid.appendChild(card);
+            });
+
+            const claimBtn = document.getElementById('claim-daily-btn');
+            claimBtn.disabled = !canClaim;
+            claimBtn.style.opacity = canClaim ? '1' : '0.55';
+            claimBtn.innerHTML = canClaim
+                ? `🎁 ${dict.claimReward}`
+                : `✓ ${dict.claimedToday}`;
+        }
+
+        function renderOffersModal() {
+            const dict = TRANSLATIONS[store.data.lang];
+            const list = document.getElementById('offers-list');
+            list.innerHTML = '';
+
+            // معظم العروض بالأموال الحقيقية ($0.99, $2.99, $6.99) مع هدية ترحيب مجانية واحدة
+            const offers = [
+                {
+                    id: 'silver_pack_usd',
+                    discount: '-65%',
+                    title: dict.offer1Title,
+                    desc: dict.offer1Desc,
+                    isRealMoney: true,
+                    priceLabel: '$0.99',
+                    reward: { coins: 1200, gems: 80, shields: 3, grantVIP: false }
+                },
+                {
+                    id: 'royal_gems_usd',
+                    discount: '-75%',
+                    title: dict.offer2Title,
+                    desc: dict.offer2Desc,
+                    isRealMoney: true,
+                    priceLabel: '$2.99',
+                    reward: { coins: 3500, gems: 450, shields: 5, grantVIP: false }
+                },
+                {
+                    id: 'legend_vip_usd',
+                    discount: 'BEST -80%',
+                    title: dict.offer3Title,
+                    desc: dict.offer3Desc,
+                    isRealMoney: true,
+                    priceLabel: '$6.99',
+                    reward: { coins: 10000, gems: 1000, shields: 10, grantVIP: true }
+                },
+                {
+                    id: 'free_welcome',
+                    discount: 'FREE',
+                    title: dict.offer4Title,
+                    desc: dict.offer4Desc,
+                    isRealMoney: false,
+                    priceLabel: '🎁 FREE',
+                    reward: { coins: 200, gems: 15, shields: 1, grantVIP: false }
+                }
+            ];
+
+            offers.forEach(off => {
+                const isClaimed = store.data.claimedOffers.includes(off.id);
+                const row = document.createElement('div');
+                row.className = 'offer-item';
+
+                const btnText = isClaimed ? '✓' : off.priceLabel;
+                const btnClass = off.isRealMoney ? 'price-pill' : 'btn btn-offer';
+
+                row.innerHTML = `
+                    <div>
+                        <span class="discount-tag">${off.discount}</span>
+                        <div style="font-weight:900; font-size:1rem;">${off.title}</div>
+                        <div style="font-size:0.8rem; color:var(--text-muted);">${off.desc}</div>
+                    </div>
+                    <button class="${btnClass}" ${isClaimed ? 'disabled' : ''}>${btnText}</button>
+                `;
+
+                const btn = row.querySelector('button');
+                btn.addEventListener('click', () => {
+                    if (isClaimed) return;
+
+                    if (off.isRealMoney) {
+                        openRealMoneyCheckout({
+                            title: off.title,
+                            desc: off.desc,
+                            price: off.priceLabel,
+                            onSuccess: () => {
+                                store.data.coins += off.reward.coins;
+                                store.data.gems += off.reward.gems;
+                                store.data.shields += off.reward.shields;
+                                if (off.reward.grantVIP) {
+                                    store.data.isVIP = true;
+                                    store.data.selectedTrack = 3;
+                                }
+                                store.data.claimedOffers.push(off.id);
+                                store.save();
+                                updateLobbyUI();
+                                renderOffersModal();
+                                showToast(dict.offerClaimedToast);
+                            }
+                        });
+                    } else {
+                        store.data.coins += off.reward.coins;
+                        store.data.gems += off.reward.gems;
+                        store.data.shields += off.reward.shields;
+                        store.data.claimedOffers.push(off.id);
+                        store.save();
+                        updateLobbyUI();
+                        renderOffersModal();
+                        showToast(dict.offerClaimedToast);
+                    }
+                });
+
+                list.appendChild(row);
+            });
+        }
+
+        // فتح بوابة الدفع الحقيقية المحاكية
+        let pendingCheckoutAction = null;
+        function openRealMoneyCheckout({ title, desc, price, onSuccess }) {
+            document.getElementById('checkout-item-name').textContent = title;
+            document.getElementById('checkout-item-desc').textContent = desc;
+            document.getElementById('checkout-item-price').textContent = price;
+            pendingCheckoutAction = onSuccess;
+            document.getElementById('checkout-modal').classList.remove('hidden');
+        }
+
+        function openMusicModal() {
+            const dict = TRANSLATIONS[store.data.lang];
+            const list = document.getElementById('music-tracks-list');
+            list.innerHTML = '';
+
+            game.sound.tracks.forEach((tr, idx) => {
+                const card = document.createElement('div');
+                card.className = `track-card ${store.data.selectedTrack === idx ? 'selected' : ''}`;
+                const locked = tr.vipOnly && !store.data.isVIP;
+
+                card.innerHTML = `
+                    <div style="display:flex; align-items:center; gap:10px;">
+                        <span style="font-size:1.3rem;">${locked ? '🔒' : '🎵'}</span>
+                        <span style="font-weight:800;">${dict.trackNames[idx]}</span>
+                    </div>
+                    <span style="font-size:0.85rem; font-weight:900; color:var(--neon-mint);">
+                        ${store.data.selectedTrack === idx ? '✓' : locked ? 'VIP' : '▶'}
+                    </span>
+                `;
+
+                card.addEventListener('click', () => {
+                    if (locked) {
+                        document.getElementById('music-modal').classList.add('hidden');
+                        document.getElementById('vip-modal').classList.remove('hidden');
+                        return;
+                    }
+                    store.data.selectedTrack = idx;
+                    store.save();
+                    updateLobbyUI();
+                    openMusicModal();
+                    if (game.state === 'PLAYING') {
+                        game.sound.startBGM();
+                    }
+                });
+
+                list.appendChild(card);
+            });
+
+            document.getElementById('music-modal').classList.remove('hidden');
+        }
+
+        function setupModalsAndLobby() {
+            // إغلاق جميع النوافذ المنبثقة
+            document.querySelectorAll('[data-close-modal]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const modalId = btn.getAttribute('data-close-modal');
+                    document.getElementById(modalId).classList.add('hidden');
+                });
+            });
+
+            // تغيير اللغة
+            const langSelect = document.getElementById('lang-switcher');
+            langSelect.value = store.data.lang;
+            langSelect.addEventListener('change', (e) => {
+                applyLanguage(e.target.value);
+            });
+
+            // التسجيل اليومي
+            document.getElementById('open-daily-btn').addEventListener('click', () => {
+                renderDailyModal();
+                document.getElementById('daily-modal').classList.remove('hidden');
+            });
+
+            document.getElementById('claim-daily-btn').addEventListener('click', () => {
+                const today = getTodayString();
+                if (store.data.lastClaimDate === today) return;
+
+                const currentIdx = store.data.dailyStreak % 7;
+                const reward = DAILY_REWARDS[currentIdx];
+
+                store.data.coins += reward.coins;
+                store.data.gems += reward.gems;
+                store.data.shields += reward.shields;
+                if (reward.grantVIP) {
+                    store.data.isVIP = true;
+                    store.data.selectedTrack = 3;
+                }
+
+                store.data.dailyStreak++;
+                store.data.lastClaimDate = today;
+                store.save();
+
+                updateLobbyUI();
+                renderDailyModal();
+                showToast(`🎁 +${reward.coins} 🪙 | +${reward.gems} 💎 | +${reward.shields} 🛡️`);
+            });
+
+            // VIP & Premium (الشراء بالأموال الحقيقية)
+            const openVip = () => document.getElementById('vip-modal').classList.remove('hidden');
+            document.getElementById('open-vip-btn').addEventListener('click', openVip);
+            document.getElementById('lobby-vip-badge').addEventListener('click', openVip);
+
+            document.getElementById('buy-vip-monthly-btn').addEventListener('click', () => {
+                const dict = TRANSLATIONS[store.data.lang];
+                openRealMoneyCheckout({
+                    title: dict.vipMonthlyTitle,
+                    desc: `${dict.vipMonthlyBonus} + 2x Score & Coins + Shield`,
+                    price: '$4.99 / mo',
+                    onSuccess: () => {
+                        store.data.isVIP = true;
+                        store.data.gems += 50;
+                        store.data.selectedTrack = 3;
+                        store.save();
+                        updateLobbyUI();
+                        document.getElementById('vip-modal').classList.add('hidden');
+                        showToast(dict.vipUnlockedToast);
+                    }
+                });
+            });
+
+            document.getElementById('buy-vip-lifetime-btn').addEventListener('click', () => {
+                const dict = TRANSLATIONS[store.data.lang];
+                openRealMoneyCheckout({
+                    title: dict.vipLifetimeTitle,
+                    desc: `${dict.vipLifetimeBonus} + Permanent 2x + Golden Crown`,
+                    price: '$9.99',
+                    onSuccess: () => {
+                        store.data.isVIP = true;
+                        store.data.gems += 200;
+                        store.data.shields += 5;
+                        store.data.selectedTrack = 3;
+                        store.save();
+                        updateLobbyUI();
+                        document.getElementById('vip-modal').classList.add('hidden');
+                        showToast(dict.vipUnlockedToast);
+                    }
+                });
+            });
+
+            // اختيار وسيلة الدفع وتأكيد الشراء في بوابة الدفع
+            document.querySelectorAll('.pay-method-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.pay-method-btn').forEach(b => {
+                        b.classList.remove('selected');
+                        b.lastElementChild.textContent = '○';
+                        b.lastElementChild.style.color = 'var(--text-muted)';
+                    });
+                    btn.classList.add('selected');
+                    btn.lastElementChild.textContent = '●';
+                    btn.lastElementChild.style.color = 'var(--neon-gold)';
+                });
+            });
+
+            document.getElementById('confirm-payment-btn').addEventListener('click', () => {
+                const dict = TRANSLATIONS[store.data.lang];
+                const confirmBtn = document.getElementById('confirm-payment-btn');
+                confirmBtn.disabled = true;
+                confirmBtn.textContent = dict.processingPayment;
+
+                setTimeout(() => {
+                    confirmBtn.disabled = false;
+                    confirmBtn.innerHTML = `🔒 <span data-i18n="confirmPurchaseBtn">${dict.confirmPurchaseBtn}</span>`;
+                    document.getElementById('checkout-modal').classList.add('hidden');
+                    if (typeof pendingCheckoutAction === 'function') {
+                        pendingCheckoutAction();
+                        pendingCheckoutAction = null;
+                    }
+                }, 750);
+            });
+
+            // العروض الخاصة
+            document.getElementById('open-offers-btn').addEventListener('click', () => {
+                renderOffersModal();
+                document.getElementById('offers-modal').classList.remove('hidden');
+            });
+
+            // الموسيقى المتغيرة
+            document.getElementById('open-music-btn').addEventListener('click', openMusicModal);
+
+            // عداد تنازلي حي للعروض الخاصة
+            let offerSeconds = 4 * 3600 + 59 * 60 + 59;
+            setInterval(() => {
+                if (offerSeconds > 0) offerSeconds--;
+                const h = String(Math.floor(offerSeconds / 3600)).padStart(2, '0');
+                const m = String(Math.floor((offerSeconds % 3600) / 60)).padStart(2, '0');
+                const s = String(offerSeconds % 60).padStart(2, '0');
+                const el = document.getElementById('offer-countdown');
+                if (el) el.textContent = `${h}:${m}:${s}`;
+            }, 1000);
+        }
+
+        // تشغيل اللعبة عند اكتمال تحميل الصفحة
+        let game;
+        window.onload = () => {
+            game = new ChronoPrismGame();
+            setupModalsAndLobby();
+            applyLanguage(store.data.lang);
+            requestAnimationFrame((t) => game.loop(t));
+        };
+    </script>
+</body>
+</html>
